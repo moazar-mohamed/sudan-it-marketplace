@@ -7,6 +7,7 @@ import { useCatalog } from '../data/DataProvider';
 import { categoryName, ratingKey } from '../data/format';
 import { FavoriteButton } from '../components/FavoriteButton';
 import { PageTitle } from '../components/PageTitle';
+import { WhatsAppButton } from '../components/WhatsAppButton';
 import { t } from '../i18n';
 
 export function ServicePage() {
@@ -90,6 +91,10 @@ export function ServicePage() {
                   <Link to={`/chats?offer=${offer.id}`} className="btn-line">{t('تواصل')}</Link>
                   <Link to={`/service-request?offer=${offer.id}`} className="btn-solid">{t('اطلب الخدمة')}</Link>
                 </div>
+                <WhatsAppButton
+                  phone={company.phone}
+                  message={t('مرحباً، أستفسر عن خدمة «{0}» المعروضة على sictm.net', service.name) + `\n${window.location.href}`}
+                />
               </article>
             ))}
           </div>

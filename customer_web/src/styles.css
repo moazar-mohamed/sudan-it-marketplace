@@ -225,6 +225,12 @@ mark { background: rgba(0, 168, 232, 0.25); color: inherit; border-radius: 4px; 
 .btn-solid { border: 0; background: var(--brand); color: #fff; }
 .btn-solid:disabled { opacity: 0.45; cursor: not-allowed; }
 .btn-line { border: 1px solid var(--line); background: transparent; color: var(--text); }
+/* A company's WhatsApp: WhatsApp's own green, so it reads as WhatsApp at a glance. */
+.btn-wa { display: flex; align-items: center; justify-content: center; gap: 8px; height: 48px; border-radius: 14px; font-weight: 700; font-size: 15px; background: #25D366; color: #fff; }
+.btn-wa:hover { filter: brightness(1.06); }
+.btn-wa .brand-ico { width: 20px; height: 20px; flex: none; }
+.company-facts .btn-wa { display: inline-flex; height: 34px; padding: 0 14px; border-radius: 999px; font-size: 13.5px; }
+.offer-card .btn-wa { margin-top: 2px; }
 .specs { margin: 12px 0 0; }
 .specs div { display: flex; justify-content: space-between; gap: 16px; padding: 12px 0; border-bottom: 1px solid var(--line); }
 .specs div:last-child { border-bottom: 0; }
@@ -505,7 +511,7 @@ a.tile.order-card:hover { box-shadow: var(--shadow); }
 .nav-login:hover { filter: brightness(1.08); }
 /* «حمّل التطبيق»: a pill with its words on a wide screen, the icon alone on a phone. */
 .nav .nav-app { flex: none; width: auto; gap: 8px; padding: 0 16px; border-radius: 999px; font-size: 14px; font-weight: 700; white-space: nowrap; }
-@media (max-width: 960px) { .nav .nav-app { width: 44px; padding: 0; } .nav .nav-app span { display: none; } }
+@media (max-width: 1120px) { .nav .nav-app { width: 44px; padding: 0; } .nav .nav-app span { display: none; } }
 @media (max-width: 600px) {
   .nav-login { width: 44px; padding: 0; justify-content: center; }
   .nav-login span { display: none; }
@@ -722,6 +728,9 @@ body:has(.compare-bar) .page { padding-bottom: 112px; }
 .cat-card { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; box-shadow: var(--card-shadow); padding: 16px 8px; gap: 8px; }
 .cat-card:hover { border-color: var(--brand); box-shadow: var(--shadow); }
 .cat-ico { display: flex; align-items: center; justify-content: center; width: 54px; height: 54px; border-radius: 16px; background: var(--soft); }
+/* Each main category has its own colour: its icon sits on a tint of it, and the card takes it on hover. */
+.cat-card[style] .cat-ico { background: color-mix(in srgb, var(--cat) 24%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--cat) 40%, transparent); }
+.cat-card[style]:hover { border-color: var(--cat); }
 .cat-card > span:not(.cat-ico) { overflow-wrap: anywhere; }
 @media (max-width: 560px) {
   .home .cat-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }

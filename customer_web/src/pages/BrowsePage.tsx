@@ -17,7 +17,7 @@ import {
 } from '../data/browse';
 import type { BrowseFilters, ProductSort } from '../data/browse';
 import { useCatalog } from '../data/DataProvider';
-import { categoryColor, categoryName, productsCount, servicesCount } from '../data/format';
+import { categoryColors, categoryName, productsCount, servicesCount } from '../data/format';
 import { narrowListings, narrowProducts } from '../data/pageSearch';
 import type { Product, ServiceListing } from '../data/types';
 import { t } from '../i18n';
@@ -150,6 +150,7 @@ export function BrowsePage() {
   // Every active category is offered, an empty one too.
   const shownChildren = (parent: string | null) => tree.activeChildrenOf(parent);
   const roots = shownChildren(null);
+  const rootColors = categoryColors(roots);
   const path = current ? tree.pathOf(current.id) : [];
   // A category with sub-categories lists them; a last-level one its siblings.
   const children = id ? shownChildren(id) : [];
@@ -200,7 +201,7 @@ export function BrowsePage() {
         </Link>
         {roots.map((c) => {
           const on = path[0]?.id === c.id;
-          const color = categoryColor(c);
+          const color = rootColors.get(c.id) ?? '#1E6FD9';
           return (
             <Link key={c.id} to={`/category/${c.id}${kindQuery}`} className={`cat${on ? ' on' : ''}`} style={on ? undefined : { background: `${color}1f` }}>
               <CategoryGlyph category={c} size={26} />
