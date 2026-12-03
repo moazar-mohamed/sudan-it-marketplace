@@ -23,6 +23,7 @@ import { recordProductView } from '../data/usage';
 import { CompareButton } from '../components/Compare';
 import { FavoriteButton } from '../components/FavoriteButton';
 import { ShareButton } from '../components/ShareButton';
+import { WhatsAppButton } from '../components/WhatsAppButton';
 import { PageTitle } from '../components/PageTitle';
 import { t } from '../i18n';
 
@@ -180,6 +181,12 @@ export function ProductPage() {
                 <button className="btn-solid" disabled>{t('اشترِ الآن')}</button>
               )}
             </div>
+            {company && (
+              <WhatsAppButton
+                phone={company.phone}
+                message={t('مرحباً، أستفسر عن «{0}» المعروض على sictm.net', product.name) + `\n${window.location.origin}/product/${product.id}`}
+              />
+            )}
           </div>
         </div>
       </div>
