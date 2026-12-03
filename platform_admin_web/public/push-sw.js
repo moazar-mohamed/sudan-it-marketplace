@@ -10,6 +10,7 @@ const ICON = 'https://sudan-it-market.web.app/favicon-mark.png';
 
 // Where a pressed push leads in the admin panel, from what the relay put in its data.
 function targetOf(data) {
+  if (data.applicationId) return '/applications';
   if (data.reportId) return '/reports';
   if (data.reviewId) return '/reviews?attention=low';
   return '/';

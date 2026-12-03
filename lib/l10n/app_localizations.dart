@@ -9792,6 +9792,18 @@ abstract class AppLocalizations {
   /// **'The customer pays the company after the work is done.'**
   String get swTechPayAfter;
 
+  /// No description provided for @notifApplicationRejectedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Your company request was not accepted'**
+  String get notifApplicationRejectedTitle;
+
+  /// No description provided for @notifApplicationRejectedBody.
+  ///
+  /// In en, this message translates to:
+  /// **'The request of “{company}” to join was not accepted. Open “Register your company” on sictm.net to read why.'**
+  String notifApplicationRejectedBody(String company);
+
   /// No description provided for @notifServiceAssignedTitle.
   ///
   /// In en, this message translates to:

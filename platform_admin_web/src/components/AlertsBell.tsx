@@ -58,10 +58,12 @@ export function AlertsBell() {
   const notices = (usePlatformNotices() ?? []).filter((n) => !n.isRead);
   // New reports are already counted on their own; a low rating adds to the number.
   const lowRatings = notices.filter((n) => n.type === 'low_review').length;
+  const applications = notices.filter((n) => n.type === 'new_company_application').length;
 
   const current: Record<string, number> = {
     reports: reportCount,
     lowRatings,
+    applications,
     ...Object.fromEntries(items.map((i) => [i.key, i.count ?? 0])),
   };
   const unseen = Object.entries(current).reduce((sum, [key, count]) => sum + Math.max(0, count - (seen[key] ?? 0)), 0);
@@ -138,7 +140,7 @@ export function AlertsBell() {
                     >
                       <span className={`attention__dot attention__dot--${n.type === 'new_report' ? 'high' : 'medium'}`} aria-hidden="true" />
                       <span className="bell__label">
-                        {t(n.type === 'new_report' ? 'alerts.notice.new_report' : 'alerts.notice.low_review', { name: n.name || '—' })}
+                        {t(`alerts.notice.${n.type}`, { name: n.name || '—' })}
                         {n.createdAt && <small className="muted"> · {dateTime(n.createdAt)}</small>}
                       </span>
                     </Link>

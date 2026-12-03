@@ -1009,6 +1009,7 @@ export const EN: Record<string, string> = {
   "اكتب عدد أشهر الضمان: عددًا صحيحًا من 0 إلى 120، أو اتركه فارغًا.": "Write the warranty in whole months from 0 to 120, or leave it empty.",
   "الضمان": "Warranty",
   "بطلب العميل": "At the customer's request",
+  "رددنا إليك مبلغ الطلب «{0}» خارج التطبيق. إن لم يصلك، راسلنا هنا.": "We gave back the money of your order “{0}” outside the app. If it did not reach you, message us here.",
   "لم نقبل طلب الإلغاء: {0}": "We did not accept the cancel request: {0}",
   "قبول طلب الإلغاء؟ سيُلغى الطلب وترجع الكمية للمخزون، وتعيد المبلغ للعميل خارج النظام.": "Accept the cancel request? The order is cancelled, the quantity goes back to stock, and you return the money outside the system.",
   "قبلنا طلب إلغاء الطلب #{0}. سنتواصل معك لإعادة المبلغ الذي حوّلته.": "We accepted the request to cancel order #{0}. We will contact you to return the money you transferred.",

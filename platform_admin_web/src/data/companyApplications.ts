@@ -1,6 +1,7 @@
-import { doc, serverTimestamp, Timestamp, writeBatch, type DocumentData } from 'firebase/firestore';
-import { db } from '../firebase';
+import { collection, doc, serverTimestamp, setDoc, Timestamp, writeBatch, type DocumentData } from 'firebase/firestore';
+import { auth, db } from '../firebase';
 import { stageAudit } from './auditLog';
+import { pushToPhone } from './pushRelay';
 
 /**
  * A company's request to join (company_applications/{uid}), sent from the
@@ -70,4 +71,23 @@ export async function decideApplication(
     detail: status,
   });
   await batch.commit();
+  if (status !== 'rejected') return;
+  // The sender hears of it and reads the reason in the request. Best effort.
+  try {
+    const ref = doc(collection(db, 'notifications'));
+    await setDoc(ref, {
+      id: ref.id,
+      recipientType: 'customer',
+      recipientId: application.id,
+      applicationId: application.id,
+      type: 'company_application_rejected',
+      productName: application.companyName,
+      isRead: false,
+      createdAt: serverTimestamp(),
+      senderId: auth.currentUser?.uid ?? '',
+    });
+    void pushToPhone(ref.id);
+  } catch {
+    /* the decision itself is saved */
+  }
 }

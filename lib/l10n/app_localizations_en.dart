@@ -5740,6 +5740,15 @@ class AppLocalizationsEn extends AppLocalizations {
       'The customer pays the company after the work is done.';
 
   @override
+  String get notifApplicationRejectedTitle =>
+      'Your company request was not accepted';
+
+  @override
+  String notifApplicationRejectedBody(String company) {
+    return 'The request of “$company” to join was not accepted. Open “Register your company” on sictm.net to read why.';
+  }
+
+  @override
   String get notifServiceAssignedTitle => 'New service request for you';
 
   @override

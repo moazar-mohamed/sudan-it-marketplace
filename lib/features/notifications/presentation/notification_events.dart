@@ -49,6 +49,10 @@ abstract final class NotificationTypes {
   /// opens no screen.
   static const accountConvertedToCompany = 'account_converted_to_company';
 
+  /// Written by Platform Admin: the person's request to join as a company was
+  /// not accepted. The reason is on the site, where the request was sent.
+  static const companyApplicationRejected = 'company_application_rejected';
+
   /// To the customer, from the order's company: a technician was sent
   /// (2026-11-18). Sent with the technician's own notice.
   static const orderTechAssigned = 'order_technician_assigned';

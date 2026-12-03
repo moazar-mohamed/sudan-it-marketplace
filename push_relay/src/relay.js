@@ -335,8 +335,10 @@ export function createRelay(env, { fetch = globalThis.fetch, now = Date.now, log
       data: {
         type: String(notification.type ?? ''),
         notificationId,
-        // About a report, a review, a product, a service request or an order, as the app opens it.
-        ...(notification.reportId
+        // About a company's request to join, a report, a review, a product, a service request or an order, as the app opens it.
+        ...(notification.applicationId
+          ? { applicationId: String(notification.applicationId) }
+          : notification.reportId
           ? { reportId: String(notification.reportId) }
           : notification.reviewId
             ? { reviewId: String(notification.reviewId) }

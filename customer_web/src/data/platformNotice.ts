@@ -7,19 +7,22 @@ export const LOW_REVIEW_MAX_STARS = 2;
 
 type PlatformNotice =
   | { type: 'new_report'; reportId: string }
-  | { type: 'low_review'; reviewId: string };
+  | { type: 'low_review'; reviewId: string }
+  /** Sent each time the request is (`sentAt` is its createdAt, in milliseconds). */
+  | { type: 'new_company_application'; sentAt: number };
 
-/** The notice the Platform Admins get about a report or review [senderId] just wrote. */
+/** The notice the Platform Admins get about a report, review or request to join [senderId] just wrote. */
 export function platformNoticeOf(notice: PlatformNotice, senderId: string, name: string) {
-  const subjectId = notice.type === 'new_report' ? notice.reportId : notice.reviewId;
-  const id = `${subjectId}_${notice.type}`;
+  const subject =
+    notice.type === 'new_report' ? { reportId: notice.reportId } : notice.type === 'low_review' ? { reviewId: notice.reviewId } : { applicationId: senderId };
+  const id = `${Object.values(subject)[0]}_${notice.type}${notice.type === 'new_company_application' ? `_${notice.sentAt}` : ''}`;
   return {
     id,
     data: {
       id,
       recipientType: 'platform_admin',
       recipientId: 'platform',
-      ...(notice.type === 'new_report' ? { reportId: notice.reportId } : { reviewId: notice.reviewId }),
+      ...subject,
       type: notice.type,
       productName: name,
       isRead: false,

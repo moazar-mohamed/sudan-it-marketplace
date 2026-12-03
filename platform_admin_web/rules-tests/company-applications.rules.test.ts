@@ -172,3 +172,43 @@ describe('deciding a request', () => {
     await assertFails(deleteDoc(doc(as('pa'), 'company_applications', 'cust1')));
   });
 });
+
+describe('the notices about a request', () => {
+  const at = new Date(1760000000123);
+  const put1 = (status: string) => put('company_applications/cust1', { ...application('cust1'), status, createdAt: at, updatedAt: at });
+  const base = { recipientType: 'platform_admin', recipientId: 'platform', applicationId: 'cust1', type: 'new_company_application', productName: 'Nile Networks', isRead: false, senderId: 'cust1' };
+  const told = (extra: Record<string, unknown> = {}, id = `cust1_new_company_application_${at.getTime()}`) =>
+    setDoc(doc(as((extra.senderId as string) ?? 'cust1'), 'notifications', id), { ...base, createdAt: serverTimestamp(), id, ...extra });
+  const refused = (extra: Record<string, unknown> = {}) =>
+    setDoc(doc(as((extra.senderId as string) ?? 'pa'), 'notifications', 'n1'), {
+      ...base, id: 'n1', recipientType: 'customer', recipientId: 'cust1', type: 'company_application_rejected', senderId: 'pa', createdAt: serverTimestamp(), ...extra,
+    });
+
+  it('its sender tells the Platform Admins, once per time it is sent', async () => {
+    await put1('pending');
+    await assertSucceeds(told());
+    await assertFails(told());
+  });
+  it('nothing but the truth, and only its sender', async () => {
+    await put1('pending');
+    await assertFails(told({ productName: 'Other' }));
+    await assertFails(told({}, 'cust1_new_company_application_1'));
+    await assertFails(told({ senderId: 'cust2' }));
+    await assertFails(told({ senderId: 'cust2', applicationId: 'cust2' }));
+    await assertFails(told({ extra: 'text' }));
+    await put1('rejected');
+    await assertFails(told());
+  });
+  it('Platform Admin tells the sender it was not accepted', async () => {
+    await put1('rejected');
+    await assertSucceeds(refused());
+  });
+  it('not when it was not refused, to someone else, or by someone else', async () => {
+    await put1('pending');
+    await assertFails(refused());
+    await put1('rejected');
+    await assertFails(refused({ recipientId: 'cust2' }));
+    await assertFails(refused({ senderId: 'cust2' }));
+    await assertFails(refused({ productName: 'Other' }));
+  });
+});

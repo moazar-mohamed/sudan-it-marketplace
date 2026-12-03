@@ -316,7 +316,7 @@ function Details({ order }: { order: Order }) {
               <div className="card-b">
                 {order.orderStatus === 'completed'
                   ? <Banner tone="ok" icon="check" tight>{t('اكتمل هذا الطلب.')}</Banner>
-                  : <CancelledNote order={order} />}
+                  : <CancelledNote order={order} senderName={senderName} />}
               </div>
             </section>
           )}
@@ -429,13 +429,13 @@ function Details({ order }: { order: Order }) {
 }
 
 /** Why and when the order was cancelled, and for a paid one whether the money has been given back. */
-function CancelledNote({ order }: { order: Order }) {
+function CancelledNote({ order, senderName }: { order: Order; senderName: string }) {
   const toast = useToast();
   const [busy, setBusy] = useState(false);
   const paid = order.paymentStatus === 'confirmed';
   const markPaidBack = async () => {
     setBusy(true);
-    try { await markRefunded(order.id); toast(t('سُجّل ردّ المبلغ للعميل'), 'ok'); } catch { toast(t('تعذّر تسجيل الاسترداد.'), 'err'); } finally { setBusy(false); }
+    try { await markRefunded(order, senderName); toast(t('سُجّل ردّ المبلغ للعميل'), 'ok'); } catch { toast(t('تعذّر تسجيل الاسترداد.'), 'err'); } finally { setBusy(false); }
   };
   return (
     <div className="stack t">

@@ -296,8 +296,10 @@ export async function notifyCancelledToTechnician(order: Order): Promise<void> {
 }
 
 /** Records, once, that the money of a paid order that was cancelled has been given back (outside the app). */
-export async function markRefunded(orderId: string): Promise<void> {
-  await updateDoc(doc(db, 'orders', orderId), { refundedAt: serverTimestamp(), updatedAt: serverTimestamp() });
+export async function markRefunded(order: Order, senderName: string): Promise<void> {
+  await updateDoc(doc(db, 'orders', order.id), { refundedAt: serverTimestamp(), updatedAt: serverTimestamp() });
+  // The customer hears of it in the order's conversation (best effort).
+  await sendChatMessage(order.id, t('رددنا إليك مبلغ الطلب «{0}» خارج التطبيق. إن لم يصلك، راسلنا هنا.', order.productName), senderName).catch(() => false);
 }
 
 export async function assignTechnician(order: Order, technicianId: string, technicianName: string): Promise<void> {

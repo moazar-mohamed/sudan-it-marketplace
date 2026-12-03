@@ -76,6 +76,7 @@ export function NotificationsPage() {
                 { value: 'unread', label: t('alertsPage.unread'), count: unread.length },
                 { value: 'new_report', label: t('alertsPage.kind.new_report'), count: list.filter((n) => n.type === 'new_report').length },
                 { value: 'low_review', label: t('alertsPage.kind.low_review'), count: list.filter((n) => n.type === 'low_review').length },
+                { value: 'new_company_application', label: t('alertsPage.kind.new_company_application'), count: list.filter((n) => n.type === 'new_company_application').length },
               ]}
             />
           </div>
@@ -98,12 +99,12 @@ export function NotificationsPage() {
                       <tr key={n.id} style={n.isRead ? undefined : { fontWeight: 700 }}>
                         <td>
                           <Text>
-                            {t(n.type === 'new_report' ? 'alerts.notice.new_report' : 'alerts.notice.low_review', { name: n.name || '—' })}
+                            {t(`alerts.notice.${n.type}`, { name: n.name || '—' })}
                           </Text>
                           {!n.isRead && <> <Badge tone="info">{t('alertsPage.new')}</Badge></>}
                         </td>
                         <td>
-                          <Badge tone={n.type === 'new_report' ? 'danger' : 'warning'}>{t(`alertsPage.kind.${n.type}`)}</Badge>
+                          <Badge tone={n.type === 'new_report' ? 'danger' : n.type === 'low_review' ? 'warning' : 'info'}>{t(`alertsPage.kind.${n.type}`)}</Badge>
                         </td>
                         <td>{n.createdAt ? dateTime(n.createdAt) : '—'}</td>
                         <td>

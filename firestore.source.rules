@@ -2433,7 +2433,9 @@ service cloud.firestore {
     // A person tells the Platform Admins about something they must look at,
     // right after writing it:
     //   new_report  they sent a report (reports/{reportId});
-    //   low_review  a customer rated 1 or 2 stars (reviews/{reviewId}).
+    //   low_review  a customer rated 1 or 2 stars (reviews/{reviewId});
+    //   new_company_application  they asked to join as a company (one notice
+    //     per time it is sent: its id ends with when that was).
     // It goes to every Platform Admin at once (recipientType 'platform_admin',
     // recipientId 'platform'). Its only text is the report's subject or the
     // rated item's name, and the report or review must be the caller's own.
@@ -2449,7 +2451,38 @@ service cloud.firestore {
         && data.isRead == false
         && data.createdAt == request.time
         && ((data.type == 'new_report' && platformReportNoticeMatches(notificationId))
-          || (data.type == 'low_review' && platformReviewNoticeMatches(notificationId)));
+          || (data.type == 'low_review' && platformReviewNoticeMatches(notificationId))
+          || (data.type == 'new_company_application' && platformApplicationNoticeMatches(notificationId)));
+    }
+
+    function platformApplicationNoticeMatches(notificationId) {
+      let data = request.resource.data;
+      let application = get(/databases/$(database)/documents/company_applications/$(request.auth.uid)).data;
+      return data.keys().hasOnly(['id', 'recipientType', 'recipientId', 'applicationId', 'type', 'productName', 'isRead', 'createdAt', 'senderId'])
+        && data.keys().hasAll(['id', 'recipientType', 'recipientId', 'applicationId', 'type', 'productName', 'isRead', 'createdAt', 'senderId'])
+        && data.applicationId == request.auth.uid
+        && application.status == 'pending'
+        && notificationId == request.auth.uid + '_new_company_application_' + string(application.createdAt.toMillis())
+        && data.productName == application.companyName;
+    }
+
+    // Platform Admin tells a person their request to join was not accepted.
+    // The reason is not in the notice: they read it in the request itself.
+    function isValidAdminApplicationNoticeCreate(notificationId) {
+      let data = request.resource.data;
+      return isSignedIn()
+        && data.get('type', '') == 'company_application_rejected'
+        && isPlatformAdmin()
+        && data.keys().hasOnly(['id', 'recipientType', 'recipientId', 'applicationId', 'type', 'productName', 'isRead', 'createdAt', 'senderId'])
+        && data.keys().hasAll(['id', 'recipientType', 'recipientId', 'applicationId', 'type', 'productName', 'isRead', 'createdAt', 'senderId'])
+        && data.id == notificationId
+        && data.senderId == request.auth.uid
+        && data.recipientType == 'customer'
+        && data.recipientId == data.applicationId
+        && get(/databases/$(database)/documents/company_applications/$(data.applicationId)).data.status == 'rejected'
+        && data.productName == get(/databases/$(database)/documents/company_applications/$(data.applicationId)).data.companyName
+        && data.isRead == false
+        && data.createdAt == request.time;
     }
 
     function platformReportNoticeMatches(notificationId) {
@@ -3135,13 +3168,27 @@ service cloud.firestore {
         && (isPlatformAdmin() || isNotificationRecipient());
 
       // A deactivated account can no longer send notifications.
-      allow create: if isValidReportNotificationCreate(notificationId)
+      // The kinds with their own check are tried only for their own types: the
+      // ordinary order and service notices would otherwise run out of the 1000
+      // expressions one request may evaluate.
+      allow create: if (request.resource.data.get('type', '') in [
+            'report_in_progress', 'report_closed',
+            'order_cancelled_by_admin', 'order_cancelled_by_admin_company', 'order_cancelled_by_company',
+            'product_hidden', 'product_shown',
+            'company_activated', 'company_deactivated', 'company_rejected',
+            'review_hidden', 'review_shown', 'service_hidden', 'service_shown',
+            'product_offer_ended', 'service_offer_ended',
+            'account_converted_to_company',
+            'new_report', 'low_review', 'new_company_application', 'company_application_rejected'
+          ]
+          && (isValidReportNotificationCreate(notificationId)
         || isValidAdminOrderNotificationCreate(notificationId)
         || isValidCompanyCancelNotificationCreate(notificationId)
         || isValidAdminProductNotificationCreate(notificationId)
         || isValidAdminCompanyNoticeCreate(notificationId)
         || isValidAdminAccountNotificationCreate(notificationId)
         || isValidPlatformNotificationCreate(notificationId)
+        || isValidAdminApplicationNoticeCreate(notificationId)))
         || isSignedIn()
         && callerIsNotDeactivated()
         && isValidNotificationCreate(notificationId)

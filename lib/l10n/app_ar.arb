@@ -1784,6 +1784,8 @@
   "swTechDoneAsk": "هل أكملت العمل لدى العميل؟ لا يمكن التراجع عن ذلك.",
   "swTechWait": "بانتظار تأكيد دفع العميل. تبدأ بعد التأكيد.",
   "swTechPayAfter": "يدفع العميل للشركة بعد إكمال العمل.",
+  "notifApplicationRejectedTitle": "لم يُقبل طلب شركتك",
+  "notifApplicationRejectedBody": "لم يُقبل طلب انضمام شركة «{company}». افتح «سجّل شركتك» في sictm.net لقراءة السبب.",
   "notifServiceAssignedTitle": "طلب خدمة جديد لك",
   "notifServiceAssignedBody": "عيّنتك الشركة لخدمة «{product}».",
   "notifServiceDoneTitle": "اكتملت خدمة",

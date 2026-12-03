@@ -5721,6 +5721,14 @@ class AppLocalizationsAr extends AppLocalizations {
   String get swTechPayAfter => 'يدفع العميل للشركة بعد إكمال العمل.';
 
   @override
+  String get notifApplicationRejectedTitle => 'لم يُقبل طلب شركتك';
+
+  @override
+  String notifApplicationRejectedBody(String company) {
+    return 'لم يُقبل طلب انضمام شركة «$company». افتح «سجّل شركتك» في sictm.net لقراءة السبب.';
+  }
+
+  @override
   String get notifServiceAssignedTitle => 'طلب خدمة جديد لك';
 
   @override

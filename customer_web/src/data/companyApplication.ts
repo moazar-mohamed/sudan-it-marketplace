@@ -1,7 +1,8 @@
-import { doc, onSnapshot, serverTimestamp, setDoc, Timestamp } from 'firebase/firestore';
+import { doc, getDoc, onSnapshot, serverTimestamp, setDoc, Timestamp } from 'firebase/firestore';
 import { useEffect, useState } from 'react';
 import { auth, db } from '../firebase';
 import { t } from '../i18n';
+import { notifyPlatformAdmins } from './platformNotice';
 import type { UserProfile } from './types';
 
 /**
@@ -106,4 +107,13 @@ export async function submitApplication(profile: UserProfile, draft: Application
     createdAt: serverTimestamp(),
     updatedAt: serverTimestamp(),
   });
+  // The Platform Admins hear of it (best effort; the request itself is saved).
+  try {
+    const sent = (await getDoc(doc(db, 'company_applications', profile.id))).data();
+    if (sent?.createdAt instanceof Timestamp) {
+      await notifyPlatformAdmins({ type: 'new_company_application', sentAt: sent.createdAt.toMillis() }, profile.id, text(sent.companyName));
+    }
+  } catch {
+    /* they still see it in their panel */
+  }
 }

@@ -19,6 +19,7 @@ function targetOf(data) {
   }
   // "A company now serves your city": that company's page.
   if (data.type === 'city_announcement' && data.companyId) return `/company/${encodeURIComponent(data.companyId)}`;
+  if (data.applicationId) return '/join-company';
   if (data.reportId) return '/reports';
   if (data.serviceRequestId) return `/requests/${data.serviceRequestId}`;
   if (data.orderId) return `/orders/${data.orderId}`;

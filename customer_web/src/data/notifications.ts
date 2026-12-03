@@ -21,6 +21,10 @@ const TEXTS: Record<string, Text> = {
   report_closed: { title: t('تم إغلاق بلاغك'), body: (n) => t('تم إغلاق بلاغك «{0}». افتح «بلاغاتي» لقراءة ردّنا.', n) },
   order_cancelled_by_admin: { title: t('تم إلغاء طلبك'), body: (n) => t('ألغت المنصة طلبك «{0}».', n) },
   order_cancelled_by_company: { title: t('تم إلغاء طلبك'), body: (n) => t('ألغت الشركة طلبك «{0}». افتحه لمعرفة السبب.', n) },
+  company_application_rejected: {
+    title: t('لم يُقبل طلب شركتك'),
+    body: (n) => t('لم يُقبل طلب انضمام شركة «{0}». اضغط لقراءة السبب.', n),
+  },
   order_technician_assigned: {
     title: t('أرسلت الشركة فنيًا لطلبك'),
     body: (n) => t('أُسند فني لطلبك «{0}». يمكنك مراسلته من صفحة الطلب.', n),
@@ -31,6 +35,7 @@ const TEXTS: Record<string, Text> = {
 export type NotificationKind = { icon: 'box' | 'wrench' | 'flag' | 'chat' | 'user' | 'bell'; tone: 'ok' | 'bad' | 'info' };
 
 export function notificationKind(n: AppNotification): NotificationKind {
+  if (n.type === 'company_application_rejected') return { icon: 'flag', tone: 'bad' };
   if (n.type.includes('cancelled') || n.type.endsWith('_rejected')) return { icon: n.serviceRequestId ? 'wrench' : 'box', tone: 'bad' };
   if (n.type.startsWith('report_')) return { icon: 'flag', tone: 'info' };
   if (n.type === 'review_reply') return { icon: 'chat', tone: 'info' };
@@ -62,6 +67,7 @@ export function notificationBody(n: AppNotification): string {
 
 /** Where a notification leads; null for one that opens nothing. */
 export function notificationTarget(n: AppNotification): string | null {
+  if (n.type === 'company_application_rejected') return '/join-company';
   if (n.reportId) return '/reports';
   if (n.serviceRequestId) return `/requests/${n.serviceRequestId}`;
   if (n.orderId) return `/orders/${n.orderId}`;

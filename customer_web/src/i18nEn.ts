@@ -6,6 +6,8 @@ export const EN: Record<string, string> = {
   "عرض إشعارات أقدم": "Show older notifications",
   "تعليم الكل كمقروء ({0})": "Mark all as read ({0})",
   "أرسلت الشركة فنيًا لطلبك": "The company sent a technician for your order",
+  "لم يُقبل طلب شركتك": "Your company request was not accepted",
+  "لم يُقبل طلب انضمام شركة «{0}». اضغط لقراءة السبب.": "The request of “{0}” to join was not accepted. Open it to read why.",
   "أُسند فني لطلبك «{0}». يمكنك مراسلته من صفحة الطلب.": "A technician was assigned to your order “{0}”. You can message them from the order page.",
   "لم تُكتب رسائل في هذا الطلب.": "No messages were written on this order.",
   "لا توجد رسائل بعد. اكتب للفني لبدء المحادثة.": "No messages yet. Write to the technician to start.",

@@ -3,9 +3,11 @@ import '../../reports/presentation/my_reports_screen.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../auth/presentation/auth_controller.dart';
 import '../../auth/presentation/auth_state.dart';
+import '../../notifications/presentation/notification_events.dart';
 import '../../notifications/presentation/notifications_providers.dart';
 import '../../notifications/presentation/widgets/notification_tile.dart';
 import '../../orders/domain/entities/order_entity.dart';
@@ -101,6 +103,15 @@ class CustomerNotificationsScreen extends ConsumerWidget {
                       ref
                           .read(notificationsRepositoryProvider)
                           .markAsRead(notification.id);
+                    }
+                    // The reason is in the request, which is on the site.
+                    if (notification.type ==
+                        NotificationTypes.companyApplicationRejected) {
+                      launchUrl(
+                        Uri.parse('https://sictm.net/join-company'),
+                        mode: LaunchMode.externalApplication,
+                      ).ignore();
+                      return;
                     }
                     if (notification.reportId.isNotEmpty) {
                       Navigator.of(context).push(

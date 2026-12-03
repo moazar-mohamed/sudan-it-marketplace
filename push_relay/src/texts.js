@@ -164,6 +164,33 @@ const ORDER_TEXTS = {
     en: ['Low rating', (p) => `A customer gave "${p}" a low rating.`],
     ar: ['تقييم ضعيف', (p) => `أعطى عميل «${p}» تقييماً ضعيفاً.`],
   },
+  // A company asks to join (to the Platform Admins), and its request was not
+  // accepted (to the person who sent it). The quoted name is the company.
+  new_company_application: {
+    en: ['New company request', (p) => `"${p}" asks to join the platform.`],
+    ar: ['طلب انضمام شركة', (p) => `طلبت شركة «${p}» الانضمام إلى المنصة.`],
+  },
+  company_application_rejected: {
+    en: ['Your company request was not accepted', (p) => `The request of "${p}" to join was not accepted. Open "Register your company" on sictm.net to read why.`],
+    ar: ['لم يُقبل طلب شركتك', (p) => `لم يُقبل طلب انضمام شركة «${p}». افتح «سجّل شركتك» في sictm.net لقراءة السبب.`],
+  },
+};
+
+// The technician's notices about a service request, which is no installation
+// (the same words as the app's notifService* strings).
+const SERVICE_TEXTS = {
+  technician_assigned: {
+    en: ['New service request for you', (p) => `The company assigned you "${p}".`],
+    ar: ['طلب خدمة جديد لك', (p) => `عيّنتك الشركة لخدمة «${p}».`],
+  },
+  job_cancelled: {
+    en: ['Job cancelled', (p) => `The service request "${p}" was cancelled.`],
+    ar: ['تم إلغاء المهمة', (p) => `أُلغي طلب الخدمة «${p}».`],
+  },
+  job_completed: {
+    en: ['Service completed', (p) => `The technician finished "${p}".`],
+    ar: ['اكتملت خدمة', (p) => `أنهى الفني الخدمة «${p}».`],
+  },
 };
 
 // The kinds of phone notification a person can switch off (users/{uid}.pushPrefs,
@@ -207,6 +234,8 @@ const CATEGORY_OF_TYPE = {
   // A Platform Admin switches these off as "reports" and "platform".
   new_report: 'reports',
   low_review: 'platform',
+  new_company_application: 'platform',
+  company_application_rejected: 'platform',
 };
 
 /** The switchable kind a notification type belongs to, or null. */
@@ -359,7 +388,8 @@ const MAX_PRODUCT_NAME = 200;
  */
 export function orderNotificationText(notification, language) {
   const type = typeof notification?.type === 'string' ? notification.type : '';
-  const texts = Object.hasOwn(ORDER_TEXTS, type) ? ORDER_TEXTS[type][language] : null;
+  const known = notification?.serviceRequestId && Object.hasOwn(SERVICE_TEXTS, type) ? SERVICE_TEXTS : ORDER_TEXTS;
+  const texts = Object.hasOwn(known, type) ? known[type][language] : null;
   if (!texts) return null;
   const product =
     typeof notification.productName === 'string'

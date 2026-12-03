@@ -54,6 +54,8 @@ class NotificationFormat {
       NotificationTypes.productShown => l10n.notifProductShownTitle,
       NotificationTypes.accountConvertedToCompany =>
         l10n.notifAccountConvertedTitle,
+      NotificationTypes.companyApplicationRejected =>
+        l10n.notifApplicationRejectedTitle,
       NotificationTypes.orderTechAssigned => l10n.notifOrderTechAssignedTitle,
       NotificationTypes.companyActivated => l10n.notifCompanyActivatedTitle,
       NotificationTypes.companyDeactivated => l10n.notifCompanyDeactivatedTitle,
@@ -128,6 +130,8 @@ class NotificationFormat {
         l10n.notifProductShownBody(product),
       NotificationTypes.accountConvertedToCompany when named =>
         l10n.notifAccountConvertedBody(product),
+      NotificationTypes.companyApplicationRejected when named =>
+        l10n.notifApplicationRejectedBody(product),
       NotificationTypes.orderTechAssigned when named => l10n.notifOrderTechAssignedBody(product),
       NotificationTypes.companyActivated when named => l10n.notifCompanyActivatedBody(product),
       NotificationTypes.companyDeactivated when named => l10n.notifCompanyDeactivatedBody(product),
@@ -253,7 +257,8 @@ class NotificationFormat {
           icon: Icons.block_outlined,
           tone: AppTone.error,
         ),
-      NotificationTypes.companyRejected => (
+      NotificationTypes.companyRejected ||
+      NotificationTypes.companyApplicationRejected => (
           icon: Icons.block_outlined,
           tone: AppTone.error,
         ),

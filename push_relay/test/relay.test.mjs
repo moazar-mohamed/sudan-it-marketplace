@@ -869,6 +869,39 @@ describe('notices to the Platform Admins', () => {
   });
 });
 
+describe('a company asks to join', () => {
+  it('its request reaches the Platform Admins and opens the request', async () => {
+    google.docs.set('users/pa', { id: 'pa', role: 'platform_admin', isActive: true, fcmTokens: ['browser-pa'], preferredLanguage: 'ar' });
+    google.docs.set('notifications/cust1_new_company_application_5', {
+      recipientType: 'platform_admin', recipientId: 'platform', applicationId: 'cust1', type: 'new_company_application',
+      productName: 'Nile Networks', senderId: 'cust1', createdAt: minutesAgo(1),
+    });
+    await call({ notificationId: 'cust1_new_company_application_5' });
+    const message = google.sent.find((m) => m.token === 'browser-pa');
+    assert.match(message.notification.body, /Nile Networks/);
+    assert.equal(message.data.applicationId, 'cust1');
+    assert.equal(message.data.orderId, undefined);
+  });
+
+  it('has words for a refusal in both languages', () => {
+    for (const language of ['ar', 'en']) {
+      assert.match(orderNotificationText({ type: 'company_application_rejected', productName: 'Nile' }, language).body, /Nile/);
+    }
+  });
+});
+
+describe('a service request is not worded as an installation', () => {
+  for (const type of ['technician_assigned', 'job_cancelled', 'job_completed']) {
+    it(type, () => {
+      const order = orderNotificationText({ type, productName: 'Cameras', orderId: 'o1' }, 'en');
+      const service = orderNotificationText({ type, productName: 'Cameras', serviceRequestId: 'r1' }, 'en');
+      assert.notEqual(order.body, service.body);
+      assert.doesNotMatch(`${service.title} ${service.body}`, /install/i);
+      assert.match(orderNotificationText({ type, productName: 'Cameras', serviceRequestId: 'r1' }, 'ar').body, /خدم/);
+    });
+  }
+});
+
 describe('the browser part of every push', () => {
   it('carries the icon and asks for delivery at once', async () => {
     await call({ notificationId: 'n1' });

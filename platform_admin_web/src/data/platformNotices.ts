@@ -6,18 +6,19 @@ import { db } from '../firebase';
 /*
  * What people tell the Platform Admins (notifications/{id} with recipientType
  * 'platform_admin'): a new report, written by its sender, and a 1 or 2 star
- * rating, written by its customer. firestore.rules checks each one is true;
+ * rating, written by its customer, and a company's request to join. firestore.rules checks each one is true;
  * every admin reads the same list and any of them marks one read.
  */
 
-export type PlatformNoticeType = 'new_report' | 'low_review';
+export type PlatformNoticeType = 'new_report' | 'low_review' | 'new_company_application';
+const TYPES: PlatformNoticeType[] = ['new_report', 'low_review', 'new_company_application'];
 
 export interface PlatformNotice {
   id: string;
   type: PlatformNoticeType;
   reportId: string;
   reviewId: string;
-  /** The report's subject, or the rated item's name. */
+  /** The report's subject, the rated item's name, or the company asking to join. */
   name: string;
   isRead: boolean;
   createdAt: Date | null;
@@ -29,7 +30,7 @@ export const PLATFORM_NOTICES_SHOWN = 30;
 const str = (v: unknown) => (typeof v === 'string' ? v : '');
 
 export function mapPlatformNotice(id: string, d: DocumentData): PlatformNotice | null {
-  const type = d.type === 'new_report' || d.type === 'low_review' ? d.type : null;
+  const type = TYPES.find((known) => known === d.type);
   if (!type) return null;
   const at = d.createdAt as { toDate?: () => Date } | undefined;
   return {
@@ -44,7 +45,7 @@ export function mapPlatformNotice(id: string, d: DocumentData): PlatformNotice |
 }
 
 /** Where one leads in the panel. */
-export const platformNoticeTarget = (n: PlatformNotice): string => (n.type === 'new_report' ? '/reports' : '/reviews?attention=low');
+export const platformNoticeTarget = (n: PlatformNotice): string => (n.type === 'new_report' ? '/reports' : n.type === 'low_review' ? '/reviews?attention=low' : '/applications');
 
 const newestFirst = (list: PlatformNotice[]) =>
   [...list].sort((a, b) => (b.createdAt?.getTime() ?? Infinity) - (a.createdAt?.getTime() ?? Infinity));
