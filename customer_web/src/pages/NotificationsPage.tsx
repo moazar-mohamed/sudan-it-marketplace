@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { EmptyState, Skeleton } from '../components/Bits';
 import { Icon, PATHS } from '../components/Icon';
-import { PushSwitch } from '../components/PushSettings';
+import { PushInvite } from '../components/PushSettings';
 import { PageTitle } from '../components/PageTitle';
 import { useAccount, useCatalog } from '../data/DataProvider';
 import {
@@ -85,7 +85,7 @@ export function NotificationsPage() {
         )}
       </div>
       {/* Only while this browser can take pushes and does not yet. */}
-      <PushSwitch profile={profile} compact />
+      <PushInvite profile={profile} />
       {notifications === null || groups === null ? (
         <Skeleton height={240} />
       ) : notifications.length === 0 ? (

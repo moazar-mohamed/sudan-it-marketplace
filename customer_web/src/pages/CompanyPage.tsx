@@ -3,6 +3,7 @@ import { CityTag, EmptyState, ErrorState, RatingLine, Skeleton } from '../compon
 import { CompanyLogo } from '../components/CompanyCard';
 import { Icon, PATHS } from '../components/Icon';
 import { ProductCard } from '../components/ProductCard';
+import { ServiceCard } from '../components/ServiceCard';
 import { ReviewsSection } from '../components/ReviewsSection';
 import { PageTitle } from '../components/PageTitle';
 import { localCityText } from '../data/cities';
@@ -13,7 +14,7 @@ import { t } from '../i18n';
 
 export function CompanyPage() {
   const { id = '' } = useParams();
-  const { companies, products, cities, loading, error } = useCatalog();
+  const { companies, products, listings, cities, loading, error } = useCatalog();
   const company = companies.find((c) => c.id === id);
 
   if (error) return <main className="stack"><ErrorState /></main>;
@@ -28,12 +29,15 @@ export function CompanyPage() {
     );
   }
 
-  const name = company.name.toLowerCase();
-  const own = products.filter((p) => p.companyId === company.id || p.companyName.toLowerCase() === name);
+  const own = products.filter((p) => p.companyId === company.id);
   const about = company.description.trim();
   const address = company.address.trim();
   const phone = company.phone.trim();
   const hasMap = company.latitude !== null && company.longitude !== null;
+  // This company's own offers of catalogue services, as the customer can see them.
+  const services = listings.flatMap((l) =>
+    l.offers.filter((o) => o.companyId === company.id).map((offer) => ({ service: l.service, offer })),
+  );
 
   return (
     <main className="stack">
@@ -62,6 +66,12 @@ export function CompanyPage() {
             )}
           </div>
           <CityTag companyId={company.id} />
+          <div className="company-actions">
+            <Link to={`/chats?company=${company.id}`} className="btn-solid">
+              <Icon d={PATHS.chat} size={20} />
+              {t('تواصل')}
+            </Link>
+          </div>
         </div>
       </section>
 
@@ -84,6 +94,15 @@ export function CompanyPage() {
           </div>
         )}
       </section>
+
+      {services.length > 0 && (
+        <section>
+          <div className="section-title"><h2>{t('الخدمات ({0})', services.length)}</h2></div>
+          <div className="service-list">
+            {services.map(({ service, offer }) => <ServiceCard key={offer.id} service={service} offer={offer} />)}
+          </div>
+        </section>
+      )}
     </main>
   );
 }

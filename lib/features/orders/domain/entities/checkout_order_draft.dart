@@ -1,4 +1,5 @@
 import 'order_entity.dart';
+import 'visit_slot.dart';
 
 class CheckoutOrderDraft {
   const CheckoutOrderDraft({
@@ -22,6 +23,7 @@ class CheckoutOrderDraft {
     this.customerName = '',
     this.deliveryLatitude,
     this.deliveryLongitude,
+    this.preferredVisit,
   });
 
   final String orderId;
@@ -40,6 +42,9 @@ class CheckoutOrderDraft {
   final String deliveryAddress;
   final String contactPhone;
   final DeliveryMethod deliveryMethod;
+
+  /// A suggested visit time for the installation (stored just after the order).
+  final VisitSlot? preferredVisit;
 
   /// The city a delivery order goes to; null for a pickup.
   final String? deliveryCityId;

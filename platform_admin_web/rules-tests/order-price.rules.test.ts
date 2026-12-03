@@ -33,8 +33,8 @@ let env: RulesTestEnvironment;
 
 const now = new Date();
 const DAY = 24 * 60 * 60 * 1000;
-/** Keep in step with CheckoutScreen._standardDeliveryFee and firestore.rules. */
-const DELIVERY_FEE = 15000;
+/** The platform adds no delivery charge since 2026-11-26. */
+const DELIVERY_FEE = 0;
 
 beforeAll(async () => {
   env = await initializeTestEnvironment({
@@ -191,11 +191,11 @@ async function stored(path: string): Promise<Record<string, unknown> | undefined
 }
 
 describe('a correctly priced order is placed', () => {
-  it('delivery, 2 units: 1500 x 2 + 15000 delivery = 18000', async () => {
+  it('delivery, 2 units: 1500 x 2 = 3000, no delivery fee', async () => {
     await assertSucceeds(place(orderFor('o1', 'p1', 1500, 2)));
     const order = (await stored('orders/o1'))!;
     expect(order.productSubtotal).toBe(3000);
-    expect(order.totalAmount).toBe(18000);
+    expect(order.totalAmount).toBe(3000);
     // Nothing is taken until the company confirms the payment.
     expect((await stored('products/p1'))!.stockCount).toBe(50);
   });
@@ -295,9 +295,9 @@ describe('subtotal, fees and total must add up', () => {
     );
   });
 
-  it('delivery without the delivery fee is refused', async () => {
-    const order = orderFor('o1', 'p1', 1500, 1, { extra: { deliveryFee: 0 } });
-    order.totalAmount = 1500;
+  it('the old fixed 15000 delivery fee is refused', async () => {
+    const order = orderFor('o1', 'p1', 1500, 1, { extra: { deliveryFee: 15000 } });
+    order.totalAmount = 1500 + 15000;
     await assertFails(place(order));
   });
 
@@ -308,8 +308,8 @@ describe('subtotal, fees and total must add up', () => {
   });
 
   it('pickup with a delivery fee is refused', async () => {
-    const order = orderFor('o1', 'p1', 1500, 1, { pickup: true, extra: { deliveryFee: DELIVERY_FEE } });
-    order.totalAmount = 1500 + DELIVERY_FEE;
+    const order = orderFor('o1', 'p1', 1500, 1, { pickup: true, extra: { deliveryFee: 15000 } });
+    order.totalAmount = 1500 + 15000;
     await assertFails(place(order));
   });
 });

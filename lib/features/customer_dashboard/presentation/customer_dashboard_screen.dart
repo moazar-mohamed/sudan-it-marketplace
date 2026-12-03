@@ -15,6 +15,7 @@ import '../../cities/presentation/city_button.dart';
 import '../../cities/presentation/city_providers.dart';
 import '../../favorites/presentation/favorites_screen.dart';
 import '../../notifications/presentation/notifications_providers.dart';
+import '../../products/presentation/products_providers.dart';
 import '../../search/presentation/customer_search_screen.dart';
 import '../../settings/presentation/language_selector.dart';
 import 'customer_notifications_screen.dart';
@@ -22,6 +23,7 @@ import 'customer_profile_screen.dart';
 import 'site/site_browse.dart';
 import 'site/site_compare.dart';
 import 'site/site_detail_parts.dart';
+import 'site/site_guide.dart';
 import 'site/site_orders.dart';
 import 'site/site_companies.dart';
 import 'site/site_home.dart';
@@ -69,6 +71,33 @@ class _CustomerDashboardScreenState
     super.didChangeDependencies();
     // A customer with no city yet picks one before using the marketplace.
     WidgetsBinding.instance.addPostFrameCallback((_) => _askForCityIfMissing());
+  }
+
+  /// The first visit's guide (site_guide.dart): what it lights, whether it is
+  /// running, and the home built afresh (at its top) when it is asked for.
+  final _guideKeys = SiteGuideTargets();
+  bool _guiding = false;
+  bool _guideQueued = false;
+  int _homeSerial = 0;
+
+  /// Shows the guide once the page is drawn. Unless [asked], only to a visitor.
+  void _queueGuide({bool asked = false}) {
+    if (_guiding || _guideQueued) return;
+    _guideQueued = true;
+    Future<void>.delayed(const Duration(milliseconds: 700), () {
+      _guideQueued = false;
+      if (!mounted || _section != CustomerSection.home) return;
+      if (ModalRoute.of(context)?.isCurrent == false) return;
+      if (!asked && ref.read(authControllerProvider) is AuthAuthenticated) {
+        return;
+      }
+      setState(() => _guiding = true);
+    });
+  }
+
+  void _endGuide() {
+    markSiteGuideSeen(ref);
+    setState(() => _guiding = false);
   }
 
   bool _askingForCity = false;
@@ -120,6 +149,27 @@ class _CustomerDashboardScreenState
       }
     });
 
+    ref.listen<int>(siteGuideRequestProvider, (_, _) {
+      setState(() {
+        _section = CustomerSection.home;
+        _homeSerial++;
+      });
+      _queueGuide(asked: true);
+    });
+    final visitor = switch (ref.watch(authControllerProvider)) {
+      AuthUnauthenticated() || AuthError() => true,
+      _ => false,
+    };
+    // A visitor's first time on this device, once the products are there.
+    if (visitor &&
+        !_guiding &&
+        _section == CustomerSection.home &&
+        !siteGuideSeen(ref) &&
+        (ModalRoute.of(context)?.isCurrent ?? true) &&
+        !ref.watch(firestoreProductsStreamProvider).isLoading) {
+      _queueGuide();
+    }
+
     final sections = [
       CustomerSection.home,
       CustomerSection.products,
@@ -132,7 +182,7 @@ class _CustomerDashboardScreenState
         ? _section
         : CustomerSection.home;
 
-    return Scaffold(
+    final page = Scaffold(
       appBar: SiteBar(
         signedIn: signedIn,
         uid: uid,
@@ -150,6 +200,9 @@ class _CustomerDashboardScreenState
         children: [
           for (final s in sections)
             _SectionBody(
+              key: s == CustomerSection.home
+                  ? ValueKey('home-$_homeSerial')
+                  : null,
               section: s,
               onOpen: _open,
               onCategory: _openCategory,
@@ -163,11 +216,29 @@ class _CustomerDashboardScreenState
           ? null
           : const SiteCompareBar(),
     );
+    return SiteGuideKeys(
+      targets: _guideKeys,
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          page,
+          if (_guiding)
+            Positioned.fill(
+              child: SiteGuide(
+                targets: _guideKeys,
+                signedIn: signedIn,
+                onClose: _endGuide,
+              ),
+            ),
+        ],
+      ),
+    );
   }
 }
 
 class _SectionBody extends StatelessWidget {
   const _SectionBody({
+    super.key,
     required this.section,
     required this.onOpen,
     required this.onCategory,
@@ -352,6 +423,7 @@ class SiteBar extends ConsumerWidget implements PreferredSizeWidget {
           ),
         ),
         _BarButton(
+          key: SiteGuideKeys.of(context)?.account,
           tooltip: signedIn ? l10n.navMyAccount : l10n.authLogin,
           solid: true,
           onPressed: signedIn ? onAccount : onSignIn,
@@ -369,6 +441,15 @@ class SiteBar extends ConsumerWidget implements PreferredSizeWidget {
             children: [
               for (final s in sections)
                 _StripLink(
+                  key: switch (s) {
+                    CustomerSection.products =>
+                      SiteGuideKeys.of(context)?.products,
+                    CustomerSection.services =>
+                      SiteGuideKeys.of(context)?.services,
+                    CustomerSection.companies =>
+                      SiteGuideKeys.of(context)?.companies,
+                    _ => null,
+                  },
                   label: label(s),
                   active: s == current,
                   count: s == CustomerSection.chats ? unreadChats : 0,
@@ -408,6 +489,7 @@ class _BrandLogo extends StatelessWidget {
 /// [solid] (the account / sign-in button, `.icon-btn.solid`).
 class _BarButton extends StatelessWidget {
   const _BarButton({
+    super.key,
     required this.tooltip,
     required this.onPressed,
     required this.child,
@@ -460,6 +542,7 @@ class _BarButton extends StatelessWidget {
 /// One page in the strip under the bar (`.nav .nav-strip a`).
 class _StripLink extends StatelessWidget {
   const _StripLink({
+    super.key,
     required this.label,
     required this.active,
     required this.count,

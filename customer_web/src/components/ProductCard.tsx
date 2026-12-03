@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom';
 import { localCityText } from '../data/cities';
 import { useCatalog } from '../data/DataProvider';
-import { categoryColor, categoryName, hasActiveOffer, isNewProduct, ratingKey } from '../data/format';
+import { categoryColor, categoryName, conditionLabel, hasActiveOffer, isNewProduct, ratingKey } from '../data/format';
 import type { Product } from '../data/types';
 import { CityTag, Highlighted, OfferPill, PriceText, RatingLine } from './Bits';
 import { CategoryGlyph } from './CategoryGlyph';
@@ -29,6 +29,7 @@ export function ProductCard({ product: p, highlight }: { product: Product; highl
         {category && <span className="pimg-cat">{categoryName(category)}</span>}
       </div>
       <div className="pbody">
+        {p.condition && p.condition !== 'new' && <span className="pcond">{conditionLabel(p.condition)}</span>}
         <div className="pname"><Highlighted text={p.name} query={highlight} /></div>
         {p.description.trim() !== '' && <div className="pdesc">{p.description}</div>}
         <div className="pco">

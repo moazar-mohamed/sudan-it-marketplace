@@ -299,3 +299,40 @@ export function viewCompanies(
     ...ordered.filter((c) => !servesCity(c, cityId)),
   ];
 }
+
+/**
+ * Up to [limit] products like [product], for the bottom of its page: the same
+ * category first, then its family (the other categories under the same parent),
+ * then the same brand. Within each step, products of companies that serve the
+ * customer's city come first, then those in stock, then the newest.
+ */
+export function relatedProducts(
+  product: Product,
+  products: Product[],
+  tree: CategoryTree,
+  serves?: (p: Product) => boolean,
+  limit = 8,
+): Product[] {
+  const own = tree.byId(product.categoryId);
+  const parentId = own?.parentId ?? null;
+  const family = own ? tree.subtreeIds(parentId !== null && tree.has(parentId) ? parentId : own.id) : new Set<string>();
+  const brand = product.brand.trim().toLowerCase();
+  const score = (p: Product): number => {
+    let s = 0;
+    if (product.categoryId && p.categoryId === product.categoryId) s += 4;
+    else if (p.categoryId && family.has(p.categoryId)) s += 2;
+    if (brand !== '' && p.brand.trim().toLowerCase() === brand) s += 1;
+    return s;
+  };
+  return products
+    .filter((p) => p.id !== product.id)
+    .map((p) => ({ p, s: score(p) }))
+    .filter((x) => x.s > 0)
+    .sort((a, b) =>
+      b.s - a.s
+      || (serves ? (serves(a.p) ? 0 : 1) - (serves(b.p) ? 0 : 1) : 0)
+      || (isAvailable(a.p) ? 0 : 1) - (isAvailable(b.p) ? 0 : 1)
+      || byNewest(a.p, b.p))
+    .slice(0, limit)
+    .map((x) => x.p);
+}

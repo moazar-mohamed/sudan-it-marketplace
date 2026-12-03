@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { loginPath, safeNext, withNext } from './nextPath';
+import { isStaleJoinLink, JOIN_COMPANY_NEXT, loginPath, safeNext, storeBackPath, withNext } from './nextPath';
 
 describe('safeNext', () => {
   it('keeps a page of this site with its query', () => {
@@ -20,6 +20,17 @@ describe('safeNext', () => {
     expect(safeNext('/forgot-password')).toBe('/');
   });
 
+  it('opens the company form only from its own button', () => {
+    expect(safeNext('/join-company')).toBe('/');
+    expect(safeNext('/join-company?x=1')).toBe('/');
+    expect(loginPath('/join-company')).toBe('/login');
+    expect(safeNext(JOIN_COMPANY_NEXT)).toBe(JOIN_COMPANY_NEXT);
+    expect(isStaleJoinLink('/join-company')).toBe(true);
+    expect(isStaleJoinLink(JOIN_COMPANY_NEXT)).toBe(false);
+    expect(isStaleJoinLink('/orders')).toBe(false);
+    expect(isStaleJoinLink(null)).toBe(false);
+  });
+
   it('is the home page when there is nothing', () => {
     expect(safeNext(null)).toBe('/');
     expect(safeNext(undefined)).toBe('/');
@@ -37,5 +48,28 @@ describe('loginPath / withNext', () => {
     expect(loginPath('/')).toBe('/login');
     expect(loginPath('https://evil.example')).toBe('/login');
     expect(withNext('/register', null)).toBe('/register');
+  });
+});
+
+describe('storeBackPath («العودة إلى المتجر» on a sign-in page)', () => {
+  it('never leads to a page that needs an account (it would bounce back to sign-in)', () => {
+    expect(storeBackPath(JOIN_COMPANY_NEXT)).toBe(JOIN_COMPANY_NEXT); // the page itself is public
+    expect(storeBackPath('/orders')).toBe('/');
+    expect(storeBackPath('/orders/abc')).toBe('/');
+    expect(storeBackPath('/chats?company=c1')).toBe('/');
+    expect(storeBackPath('/favorites')).toBe('/');
+    expect(storeBackPath('/reports/new')).toBe('/');
+  });
+
+  it('a checkout goes back to its product', () => {
+    expect(storeBackPath('/checkout/p1?qty=3')).toBe('/product/p1');
+  });
+
+  it('a shop page is kept as it was', () => {
+    expect(storeBackPath('/product/p1')).toBe('/product/p1');
+    expect(storeBackPath('/browse?kind=services')).toBe('/browse?kind=services');
+    expect(storeBackPath('/')).toBe('/');
+    expect(storeBackPath('/ordersx')).toBe('/ordersx');
+    expect(storeBackPath('https://evil.example')).toBe('/');
   });
 });

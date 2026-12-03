@@ -557,7 +557,7 @@ abstract class AppLocalizations {
   /// No description provided for @authAccountDeletedMessage.
   ///
   /// In en, this message translates to:
-  /// **'This account was deleted by the platform team and can no longer be used. If you think this is a mistake, please contact support.'**
+  /// **'This account was deleted and can no longer be used. If you think this is a mistake, please contact support.'**
   String get authAccountDeletedMessage;
 
   /// No description provided for @authCompanyNotLinkedTitle.
@@ -1572,6 +1572,12 @@ abstract class AppLocalizations {
   /// **'You do not have permission to edit this company.'**
   String get companyUpdateDenied;
 
+  /// No description provided for @companyNameTaken.
+  ///
+  /// In en, this message translates to:
+  /// **'Another company already has this name. Choose a different name.'**
+  String get companyNameTaken;
+
   /// No description provided for @companyUpdateFailed.
   ///
   /// In en, this message translates to:
@@ -1709,6 +1715,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Products ({count})'**
   String companyProductsCount(int count);
+
+  /// No description provided for @companyServicesCount.
+  ///
+  /// In en, this message translates to:
+  /// **'Services ({count})'**
+  String companyServicesCount(int count);
 
   /// No description provided for @companyNoProducts.
   ///
@@ -4589,6 +4601,402 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Open'**
   String get pushOpen;
+
+  /// No description provided for @chatItemViewProduct.
+  ///
+  /// In en, this message translates to:
+  /// **'View product'**
+  String get chatItemViewProduct;
+
+  /// No description provided for @chatItemViewService.
+  ///
+  /// In en, this message translates to:
+  /// **'View service'**
+  String get chatItemViewService;
+
+  /// No description provided for @chatItemAvailable.
+  ///
+  /// In en, this message translates to:
+  /// **'In stock'**
+  String get chatItemAvailable;
+
+  /// No description provided for @chatItemUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Out of stock'**
+  String get chatItemUnavailable;
+
+  /// No description provided for @chatToday.
+  ///
+  /// In en, this message translates to:
+  /// **'Today'**
+  String get chatToday;
+
+  /// No description provided for @chatYesterday.
+  ///
+  /// In en, this message translates to:
+  /// **'Yesterday'**
+  String get chatYesterday;
+
+  /// No description provided for @chatNewMessages.
+  ///
+  /// In en, this message translates to:
+  /// **'New messages'**
+  String get chatNewMessages;
+
+  /// No description provided for @chatActionReply.
+  ///
+  /// In en, this message translates to:
+  /// **'Reply'**
+  String get chatActionReply;
+
+  /// No description provided for @chatActionCopy.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy'**
+  String get chatActionCopy;
+
+  /// No description provided for @chatActionEdit.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit'**
+  String get chatActionEdit;
+
+  /// No description provided for @chatActionDelete.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete'**
+  String get chatActionDelete;
+
+  /// No description provided for @chatCopied.
+  ///
+  /// In en, this message translates to:
+  /// **'Copied'**
+  String get chatCopied;
+
+  /// No description provided for @chatDeleteConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete this message for both of you?'**
+  String get chatDeleteConfirm;
+
+  /// No description provided for @chatDraftCancel.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel'**
+  String get chatDraftCancel;
+
+  /// No description provided for @chatDraftEditing.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit message'**
+  String get chatDraftEditing;
+
+  /// No description provided for @chatDraftReplying.
+  ///
+  /// In en, this message translates to:
+  /// **'Replying to a message'**
+  String get chatDraftReplying;
+
+  /// No description provided for @chatMessageDeleted.
+  ///
+  /// In en, this message translates to:
+  /// **'This message was deleted'**
+  String get chatMessageDeleted;
+
+  /// No description provided for @chatMessageEdited.
+  ///
+  /// In en, this message translates to:
+  /// **'edited'**
+  String get chatMessageEdited;
+
+  /// No description provided for @chatEditWindowOver.
+  ///
+  /// In en, this message translates to:
+  /// **'The 15-minute edit window has passed.'**
+  String get chatEditWindowOver;
+
+  /// No description provided for @chatPictureSend.
+  ///
+  /// In en, this message translates to:
+  /// **'Send a picture'**
+  String get chatPictureSend;
+
+  /// No description provided for @chatPictureGallery.
+  ///
+  /// In en, this message translates to:
+  /// **'From the gallery'**
+  String get chatPictureGallery;
+
+  /// No description provided for @chatPictureCamera.
+  ///
+  /// In en, this message translates to:
+  /// **'Take a photo'**
+  String get chatPictureCamera;
+
+  /// No description provided for @chatPictureFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not prepare the picture. Choose another one.'**
+  String get chatPictureFailed;
+
+  /// No description provided for @chatPictureCaptionHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Add a caption (optional), then send'**
+  String get chatPictureCaptionHint;
+
+  /// No description provided for @chatActionReport.
+  ///
+  /// In en, this message translates to:
+  /// **'Report'**
+  String get chatActionReport;
+
+  /// No description provided for @chatReportTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Report a message'**
+  String get chatReportTitle;
+
+  /// No description provided for @chatReportAbuse.
+  ///
+  /// In en, this message translates to:
+  /// **'Abuse'**
+  String get chatReportAbuse;
+
+  /// No description provided for @chatReportFraud.
+  ///
+  /// In en, this message translates to:
+  /// **'Fraud'**
+  String get chatReportFraud;
+
+  /// No description provided for @chatReportSpam.
+  ///
+  /// In en, this message translates to:
+  /// **'Spam'**
+  String get chatReportSpam;
+
+  /// No description provided for @chatReportNoteHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Note (optional)'**
+  String get chatReportNoteHint;
+
+  /// No description provided for @chatReportSend.
+  ///
+  /// In en, this message translates to:
+  /// **'Send report'**
+  String get chatReportSend;
+
+  /// No description provided for @chatReportSent.
+  ///
+  /// In en, this message translates to:
+  /// **'Report sent. Follow it in My reports.'**
+  String get chatReportSent;
+
+  /// No description provided for @chatReportDefaultDetails.
+  ///
+  /// In en, this message translates to:
+  /// **'Report of a message'**
+  String get chatReportDefaultDetails;
+
+  /// No description provided for @chatReportSubject.
+  ///
+  /// In en, this message translates to:
+  /// **'Report of a chat message with {name}'**
+  String chatReportSubject(String name);
+
+  /// No description provided for @reportReasonChat.
+  ///
+  /// In en, this message translates to:
+  /// **'Chat message: {reason}'**
+  String reportReasonChat(String reason);
+
+  /// No description provided for @productConditionTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Condition and warranty'**
+  String get productConditionTitle;
+
+  /// No description provided for @productConditionNew.
+  ///
+  /// In en, this message translates to:
+  /// **'New'**
+  String get productConditionNew;
+
+  /// No description provided for @productConditionUsed.
+  ///
+  /// In en, this message translates to:
+  /// **'Used'**
+  String get productConditionUsed;
+
+  /// No description provided for @productConditionRefurbished.
+  ///
+  /// In en, this message translates to:
+  /// **'Refurbished'**
+  String get productConditionRefurbished;
+
+  /// No description provided for @productWarrantyMonthsLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Warranty (months)'**
+  String get productWarrantyMonthsLabel;
+
+  /// No description provided for @productWarrantyHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Leave it empty for no warranty. 12 = one year.'**
+  String get productWarrantyHint;
+
+  /// No description provided for @productWarrantyInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'Write a whole number from 0 to 120.'**
+  String get productWarrantyInvalid;
+
+  /// No description provided for @productWarrantyYears.
+  ///
+  /// In en, this message translates to:
+  /// **'{years, plural, =1{1-year warranty} other{{years}-year warranty}}'**
+  String productWarrantyYears(int years);
+
+  /// No description provided for @productWarrantyMonthsCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{months, plural, =1{1-month warranty} other{{months}-month warranty}}'**
+  String productWarrantyMonthsCount(int months);
+
+  /// No description provided for @orderCancelledAtCustomerRequest.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancelled at your request, after the company agreed.'**
+  String get orderCancelledAtCustomerRequest;
+
+  /// No description provided for @orderCancelRequestSection.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel the order'**
+  String get orderCancelRequestSection;
+
+  /// No description provided for @orderCancelRequestTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Ask to cancel the order'**
+  String get orderCancelRequestTitle;
+
+  /// No description provided for @orderCancelRequestHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Why do you want to cancel?'**
+  String get orderCancelRequestHint;
+
+  /// No description provided for @orderCancelRequestSend.
+  ///
+  /// In en, this message translates to:
+  /// **'Send the cancel request'**
+  String get orderCancelRequestSend;
+
+  /// No description provided for @orderCancelRequestSent.
+  ///
+  /// In en, this message translates to:
+  /// **'Your cancel request was sent to the company.'**
+  String get orderCancelRequestSent;
+
+  /// No description provided for @orderCancelRequestButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Ask to cancel the order'**
+  String get orderCancelRequestButton;
+
+  /// No description provided for @orderCancelRequestExplain.
+  ///
+  /// In en, this message translates to:
+  /// **'You paid for this order, so the company cancels it once it agrees and gives the money back.'**
+  String get orderCancelRequestExplain;
+
+  /// No description provided for @orderCancelRequestPending.
+  ///
+  /// In en, this message translates to:
+  /// **'You asked to cancel this order: waiting for the company.'**
+  String get orderCancelRequestPending;
+
+  /// No description provided for @orderCancelRequestDeclined.
+  ///
+  /// In en, this message translates to:
+  /// **'The company declined the cancel request.'**
+  String get orderCancelRequestDeclined;
+
+  /// No description provided for @orderCancelRequestFromCustomer.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel request from the customer'**
+  String get orderCancelRequestFromCustomer;
+
+  /// No description provided for @orderCancelRequestAccept.
+  ///
+  /// In en, this message translates to:
+  /// **'Accept and cancel the order'**
+  String get orderCancelRequestAccept;
+
+  /// No description provided for @orderCancelRequestAcceptBody.
+  ///
+  /// In en, this message translates to:
+  /// **'The order is cancelled, the quantity goes back to stock, and you return the money outside the app.'**
+  String get orderCancelRequestAcceptBody;
+
+  /// No description provided for @orderCancelRequestAccepted.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancelled at the customer\'s request. Return the money outside the app.'**
+  String get orderCancelRequestAccepted;
+
+  /// No description provided for @orderCancelRequestDecline.
+  ///
+  /// In en, this message translates to:
+  /// **'Decline'**
+  String get orderCancelRequestDecline;
+
+  /// No description provided for @orderCancelRequestDeclineHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Why decline? (the customer sees it)'**
+  String get orderCancelRequestDeclineHint;
+
+  /// No description provided for @orderCancelRequestDeclineSent.
+  ///
+  /// In en, this message translates to:
+  /// **'The decline was sent to the customer.'**
+  String get orderCancelRequestDeclineSent;
+
+  /// No description provided for @orderCancelRequestReason.
+  ///
+  /// In en, this message translates to:
+  /// **'Reason: {text}'**
+  String orderCancelRequestReason(String text);
+
+  /// No description provided for @orderCancelRequestReply.
+  ///
+  /// In en, this message translates to:
+  /// **'The company\'s reply: {text}'**
+  String orderCancelRequestReply(String text);
+
+  /// No description provided for @orderCancelRequestChat.
+  ///
+  /// In en, this message translates to:
+  /// **'Request to cancel the order: {text}'**
+  String orderCancelRequestChat(String text);
+
+  /// No description provided for @orderCancelRequestDeclinedChat.
+  ///
+  /// In en, this message translates to:
+  /// **'We did not accept the cancel request: {text}'**
+  String orderCancelRequestDeclinedChat(String text);
+
+  /// No description provided for @orderCancelRequestAcceptedChat.
+  ///
+  /// In en, this message translates to:
+  /// **'We accepted the request to cancel order #{text}. We will contact you to return the money you transferred.'**
+  String orderCancelRequestAcceptedChat(String text);
 
   /// No description provided for @chatInquirySubject.
   ///
@@ -8136,6 +8544,12 @@ abstract class AppLocalizations {
   /// **'Installation price: {price}. Installation is chosen during checkout.'**
   String siteInstallNote(String price);
 
+  /// No description provided for @siteSimilarProducts.
+  ///
+  /// In en, this message translates to:
+  /// **'Similar products'**
+  String get siteSimilarProducts;
+
   /// No description provided for @siteCompanyReplyFrom.
   ///
   /// In en, this message translates to:
@@ -8357,6 +8771,1056 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{count} new messages, go to the latest'**
   String jumpToLatestNew(int count);
+
+  /// No description provided for @pushKindAnnouncements.
+  ///
+  /// In en, this message translates to:
+  /// **'Platform announcements'**
+  String get pushKindAnnouncements;
+
+  /// No description provided for @pushKindAnnouncementsHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Offers and news from the platform team'**
+  String get pushKindAnnouncementsHint;
+
+  /// No description provided for @siteHowTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'How it works'**
+  String get siteHowTitle;
+
+  /// No description provided for @siteHowIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'Sudan ICT Marketplace brings tech companies together in one place: you choose, order from the company directly and pay it by bank transfer.'**
+  String get siteHowIntro;
+
+  /// No description provided for @siteHowForCustomers.
+  ///
+  /// In en, this message translates to:
+  /// **'For customers'**
+  String get siteHowForCustomers;
+
+  /// No description provided for @siteHowForCompanies.
+  ///
+  /// In en, this message translates to:
+  /// **'For companies'**
+  String get siteHowForCompanies;
+
+  /// No description provided for @siteHowOrderTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Order in four steps'**
+  String get siteHowOrderTitle;
+
+  /// No description provided for @siteHowSellTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Sell your products and services on the platform'**
+  String get siteHowSellTitle;
+
+  /// No description provided for @siteHowQuestions.
+  ///
+  /// In en, this message translates to:
+  /// **'Common questions'**
+  String get siteHowQuestions;
+
+  /// No description provided for @siteHowShop.
+  ///
+  /// In en, this message translates to:
+  /// **'Start shopping'**
+  String get siteHowShop;
+
+  /// No description provided for @siteHowCompanyPanel.
+  ///
+  /// In en, this message translates to:
+  /// **'Have an account? Company panel'**
+  String get siteHowCompanyPanel;
+
+  /// No description provided for @siteHowChooseTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose what you need'**
+  String get siteHowChooseTitle;
+
+  /// No description provided for @siteHowChooseText.
+  ///
+  /// In en, this message translates to:
+  /// **'Browse the tech companies\' products and services, and compare prices and warranty.'**
+  String get siteHowChooseText;
+
+  /// No description provided for @siteHowPayTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Order and pay by transfer'**
+  String get siteHowPayTitle;
+
+  /// No description provided for @siteHowPayText.
+  ///
+  /// In en, this message translates to:
+  /// **'Transfer the amount to the company\'s bank account and upload a photo of the receipt with the order.'**
+  String get siteHowPayText;
+
+  /// No description provided for @siteHowConfirmTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'The company confirms and prepares'**
+  String get siteHowConfirmTitle;
+
+  /// No description provided for @siteHowConfirmText.
+  ///
+  /// In en, this message translates to:
+  /// **'The company checks the receipt and prepares your order; you follow up with it in the chat.'**
+  String get siteHowConfirmText;
+
+  /// No description provided for @siteHowReceiveTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Get your order'**
+  String get siteHowReceiveTitle;
+
+  /// No description provided for @siteHowReceiveText.
+  ///
+  /// In en, this message translates to:
+  /// **'Collect it from the company or have it delivered, with installation if you asked for it.'**
+  String get siteHowReceiveText;
+
+  /// No description provided for @siteHowJoinTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Register your company'**
+  String get siteHowJoinTitle;
+
+  /// No description provided for @siteHowJoinText.
+  ///
+  /// In en, this message translates to:
+  /// **'Send a join request on sictm.net; the platform team reviews it and contacts you.'**
+  String get siteHowJoinText;
+
+  /// No description provided for @siteHowStoreTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Set up your store'**
+  String get siteHowStoreTitle;
+
+  /// No description provided for @siteHowStoreText.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in to the company panel and add your products, services, prices and bank account.'**
+  String get siteHowStoreText;
+
+  /// No description provided for @siteHowOrdersTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Receive orders'**
+  String get siteHowOrdersTitle;
+
+  /// No description provided for @siteHowOrdersText.
+  ///
+  /// In en, this message translates to:
+  /// **'Each order reaches you with its transfer receipt and an instant notification. Check the receipt and confirm the payment.'**
+  String get siteHowOrdersText;
+
+  /// No description provided for @siteHowDeliverTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Prepare and deliver'**
+  String get siteHowDeliverTitle;
+
+  /// No description provided for @siteHowDeliverText.
+  ///
+  /// In en, this message translates to:
+  /// **'Update the order until it is delivered, and send a technician for installation if the customer asked for it.'**
+  String get siteHowDeliverText;
+
+  /// No description provided for @siteHowQPayTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Payment and receipt'**
+  String get siteHowQPayTitle;
+
+  /// No description provided for @siteHowQPayText.
+  ///
+  /// In en, this message translates to:
+  /// **'You pay by bank transfer straight to the company\'s account, then upload a photo of the receipt. The payment stays \"awaiting confirmation\" until the company checks it.'**
+  String get siteHowQPayText;
+
+  /// No description provided for @siteHowQServicesTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Services and technicians'**
+  String get siteHowQServicesTitle;
+
+  /// No description provided for @siteHowQServicesText.
+  ///
+  /// In en, this message translates to:
+  /// **'Request a service such as installation or maintenance from its page. The company then agrees the price and visit time with you and sends a technician. You pay with a transfer receipt, before the visit or after the work, as agreed.'**
+  String get siteHowQServicesText;
+
+  /// No description provided for @siteHowQCancelTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancelling an order'**
+  String get siteHowQCancelTitle;
+
+  /// No description provided for @siteHowQCancelText.
+  ///
+  /// In en, this message translates to:
+  /// **'Before the order goes out for delivery you can ask to cancel it, saying why, and the company decides. If it accepts, it returns your money.'**
+  String get siteHowQCancelText;
+
+  /// No description provided for @siteHowQWarrantyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Warranty and condition'**
+  String get siteHowQWarrantyTitle;
+
+  /// No description provided for @siteHowQWarrantyText.
+  ///
+  /// In en, this message translates to:
+  /// **'A product\'s condition (new, used or refurbished) and its warranty are shown on its page before you order.'**
+  String get siteHowQWarrantyText;
+
+  /// No description provided for @siteHowQProblemTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'If something goes wrong'**
+  String get siteHowQProblemTitle;
+
+  /// No description provided for @siteHowQProblemText.
+  ///
+  /// In en, this message translates to:
+  /// **'Message the company in the chat, or send a report to the platform team and follow its answer.'**
+  String get siteHowQProblemText;
+
+  /// No description provided for @siteHowQProblemLink.
+  ///
+  /// In en, this message translates to:
+  /// **'Report a problem'**
+  String get siteHowQProblemLink;
+
+  /// No description provided for @visitMorning.
+  ///
+  /// In en, this message translates to:
+  /// **'Morning'**
+  String get visitMorning;
+
+  /// No description provided for @visitAfternoon.
+  ///
+  /// In en, this message translates to:
+  /// **'Afternoon'**
+  String get visitAfternoon;
+
+  /// No description provided for @visitEvening.
+  ///
+  /// In en, this message translates to:
+  /// **'Evening'**
+  String get visitEvening;
+
+  /// No description provided for @visitLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'{day}, {period}'**
+  String visitLabel(Object day, Object period);
+
+  /// No description provided for @visitTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Technician\'s visit'**
+  String get visitTitle;
+
+  /// No description provided for @visitPickDay.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose the visit day'**
+  String get visitPickDay;
+
+  /// No description provided for @visitConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm'**
+  String get visitConfirm;
+
+  /// No description provided for @visitSuggestTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'A good time for the technician'**
+  String get visitSuggestTitle;
+
+  /// No description provided for @visitSuggestButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Suggest a time that suits you'**
+  String get visitSuggestButton;
+
+  /// No description provided for @visitChangeSuggestion.
+  ///
+  /// In en, this message translates to:
+  /// **'Change the suggested time'**
+  String get visitChangeSuggestion;
+
+  /// No description provided for @visitSuggestSent.
+  ///
+  /// In en, this message translates to:
+  /// **'Your suggested time was sent to the company.'**
+  String get visitSuggestSent;
+
+  /// No description provided for @visitSuggestedWaiting.
+  ///
+  /// In en, this message translates to:
+  /// **'You suggested: {time}. Waiting for the company to fix the time.'**
+  String visitSuggestedWaiting(Object time);
+
+  /// No description provided for @visitNone.
+  ///
+  /// In en, this message translates to:
+  /// **'No time yet. The company fixes it and lets you know; you can suggest a time that suits you.'**
+  String get visitNone;
+
+  /// No description provided for @visitCheckoutTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'A good time for the technician to visit (optional)'**
+  String get visitCheckoutTitle;
+
+  /// No description provided for @visitCheckoutNote.
+  ///
+  /// In en, this message translates to:
+  /// **'The company fixes the final time and lets you know.'**
+  String get visitCheckoutNote;
+
+  /// No description provided for @visitNotFixed.
+  ///
+  /// In en, this message translates to:
+  /// **'Not fixed yet'**
+  String get visitNotFixed;
+
+  /// No description provided for @visitCustomerSuggested.
+  ///
+  /// In en, this message translates to:
+  /// **'The customer suggested: {time}'**
+  String visitCustomerSuggested(Object time);
+
+  /// No description provided for @visitFix.
+  ///
+  /// In en, this message translates to:
+  /// **'Fix the time'**
+  String get visitFix;
+
+  /// No description provided for @visitMove.
+  ///
+  /// In en, this message translates to:
+  /// **'Change the time'**
+  String get visitMove;
+
+  /// No description provided for @visitFixedDone.
+  ///
+  /// In en, this message translates to:
+  /// **'The time is fixed; the customer and the technician were told.'**
+  String get visitFixedDone;
+
+  /// No description provided for @visitFixedCustomerChat.
+  ///
+  /// In en, this message translates to:
+  /// **'The technician\'s visit to install your order: {time}.'**
+  String visitFixedCustomerChat(Object time);
+
+  /// No description provided for @visitMovedCustomerChat.
+  ///
+  /// In en, this message translates to:
+  /// **'The technician\'s visit moved to: {time}.'**
+  String visitMovedCustomerChat(Object time);
+
+  /// No description provided for @visitFixedTechnicianChat.
+  ///
+  /// In en, this message translates to:
+  /// **'Visit time: {time}.'**
+  String visitFixedTechnicianChat(Object time);
+
+  /// No description provided for @visitMovedTechnicianChat.
+  ///
+  /// In en, this message translates to:
+  /// **'The visit moved to: {time}.'**
+  String visitMovedTechnicianChat(Object time);
+
+  /// No description provided for @techSortVisit.
+  ///
+  /// In en, this message translates to:
+  /// **'Soonest visit'**
+  String get techSortVisit;
+
+  /// No description provided for @techVisitOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Visit: {time}'**
+  String techVisitOn(Object time);
+
+  /// No description provided for @techVisitNotFixed.
+  ///
+  /// In en, this message translates to:
+  /// **'Not fixed by the company yet'**
+  String get techVisitNotFixed;
+
+  /// No description provided for @siteGuideSearchTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Search for anything'**
+  String get siteGuideSearchTitle;
+
+  /// No description provided for @siteGuideSearchText.
+  ///
+  /// In en, this message translates to:
+  /// **'Type a product, a brand or a company name.'**
+  String get siteGuideSearchText;
+
+  /// No description provided for @siteGuideProductsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'All products'**
+  String get siteGuideProductsTitle;
+
+  /// No description provided for @siteGuideProductsText.
+  ///
+  /// In en, this message translates to:
+  /// **'Compare prices, order straight from the company and pay by bank transfer.'**
+  String get siteGuideProductsText;
+
+  /// No description provided for @siteGuideServicesTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Need a service?'**
+  String get siteGuideServicesTitle;
+
+  /// No description provided for @siteGuideServicesText.
+  ///
+  /// In en, this message translates to:
+  /// **'Pick the service and send your request to a company that offers it.'**
+  String get siteGuideServicesText;
+
+  /// No description provided for @siteGuideCompaniesTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Meet the companies'**
+  String get siteGuideCompaniesTitle;
+
+  /// No description provided for @siteGuideCompaniesText.
+  ///
+  /// In en, this message translates to:
+  /// **'See their ratings, their products and the cities they serve.'**
+  String get siteGuideCompaniesText;
+
+  /// No description provided for @siteGuideAccountTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Browse without an account'**
+  String get siteGuideAccountTitle;
+
+  /// No description provided for @siteGuideAccountText.
+  ///
+  /// In en, this message translates to:
+  /// **'You only need one to buy, request a service or message a company.'**
+  String get siteGuideAccountText;
+
+  /// No description provided for @siteGuideSkip.
+  ///
+  /// In en, this message translates to:
+  /// **'Skip all'**
+  String get siteGuideSkip;
+
+  /// No description provided for @siteGuideBack.
+  ///
+  /// In en, this message translates to:
+  /// **'Back'**
+  String get siteGuideBack;
+
+  /// No description provided for @siteGuideNext.
+  ///
+  /// In en, this message translates to:
+  /// **'Next'**
+  String get siteGuideNext;
+
+  /// No description provided for @siteGuideShow.
+  ///
+  /// In en, this message translates to:
+  /// **'Show the guide'**
+  String get siteGuideShow;
+
+  /// No description provided for @siteGuideCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{step} of {total}'**
+  String siteGuideCount(int step, int total);
+
+  /// No description provided for @pushGroupOrders.
+  ///
+  /// In en, this message translates to:
+  /// **'Your orders'**
+  String get pushGroupOrders;
+
+  /// No description provided for @pushGroupMessages.
+  ///
+  /// In en, this message translates to:
+  /// **'Messages and replies'**
+  String get pushGroupMessages;
+
+  /// No description provided for @pushGroupNews.
+  ///
+  /// In en, this message translates to:
+  /// **'News and offers'**
+  String get pushGroupNews;
+
+  /// No description provided for @pushGroupCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{on} of {total} on'**
+  String pushGroupCount(int on, int total);
+
+  /// No description provided for @deleteAccountTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete account'**
+  String get deleteAccountTitle;
+
+  /// No description provided for @deleteAccountMine.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete my account'**
+  String get deleteAccountMine;
+
+  /// No description provided for @deleteAccountNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Deleted at once'**
+  String get deleteAccountNow;
+
+  /// No description provided for @deleteAccountNow1.
+  ///
+  /// In en, this message translates to:
+  /// **'Your account, email and profile'**
+  String get deleteAccountNow1;
+
+  /// No description provided for @deleteAccountNow2.
+  ///
+  /// In en, this message translates to:
+  /// **'Favorites and notifications'**
+  String get deleteAccountNow2;
+
+  /// No description provided for @deleteAccountNow3.
+  ///
+  /// In en, this message translates to:
+  /// **'Your name on your reviews (the review stays, with no name)'**
+  String get deleteAccountNow3;
+
+  /// No description provided for @deleteAccountLater.
+  ///
+  /// In en, this message translates to:
+  /// **'Deleted after 90 days'**
+  String get deleteAccountLater;
+
+  /// No description provided for @deleteAccountLater1.
+  ///
+  /// In en, this message translates to:
+  /// **'Your name, phone and address on past orders'**
+  String get deleteAccountLater1;
+
+  /// No description provided for @deleteAccountLater2.
+  ///
+  /// In en, this message translates to:
+  /// **'Receipt pictures'**
+  String get deleteAccountLater2;
+
+  /// No description provided for @deleteAccountLater3.
+  ///
+  /// In en, this message translates to:
+  /// **'Conversations, reports and the usage record'**
+  String get deleteAccountLater3;
+
+  /// No description provided for @deleteAccountWhy.
+  ///
+  /// In en, this message translates to:
+  /// **'We keep them this long to follow up on warranty and prevent fraud.'**
+  String get deleteAccountWhy;
+
+  /// No description provided for @deleteAccountStays.
+  ///
+  /// In en, this message translates to:
+  /// **'Stays in the company\'s records'**
+  String get deleteAccountStays;
+
+  /// No description provided for @deleteAccountStays1.
+  ///
+  /// In en, this message translates to:
+  /// **'The order number, product, price and date, without your name.'**
+  String get deleteAccountStays1;
+
+  /// No description provided for @deleteAccountConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm'**
+  String get deleteAccountConfirm;
+
+  /// No description provided for @deleteAccountForever.
+  ///
+  /// In en, this message translates to:
+  /// **'This cannot be undone. If you make a new account, your past orders do not come back.'**
+  String get deleteAccountForever;
+
+  /// No description provided for @deleteAccountSure.
+  ///
+  /// In en, this message translates to:
+  /// **'I understand my account will be deleted for good'**
+  String get deleteAccountSure;
+
+  /// No description provided for @deleteAccountDo.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete my account for good'**
+  String get deleteAccountDo;
+
+  /// No description provided for @deleteAccountDoGoogle.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm with Google and delete'**
+  String get deleteAccountDoGoogle;
+
+  /// No description provided for @deleteAccountDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Your account was deleted. You can keep browsing as a visitor.'**
+  String get deleteAccountDone;
+
+  /// No description provided for @deleteAccountOpenWork.
+  ///
+  /// In en, this message translates to:
+  /// **'You have an order that is not finished. Finish or cancel it first, then delete your account.'**
+  String get deleteAccountOpenWork;
+
+  /// No description provided for @deleteAccountWrongPassword.
+  ///
+  /// In en, this message translates to:
+  /// **'The password is not correct.'**
+  String get deleteAccountWrongPassword;
+
+  /// No description provided for @deleteAccountWrongGoogle.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose the same Google account you signed in with.'**
+  String get deleteAccountWrongGoogle;
+
+  /// No description provided for @deleteAccountFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The account was not deleted. Check your connection and try again.'**
+  String get deleteAccountFailed;
+
+  /// No description provided for @privacyPolicy.
+  ///
+  /// In en, this message translates to:
+  /// **'Privacy policy'**
+  String get privacyPolicy;
+
+  /// No description provided for @chatOptions.
+  ///
+  /// In en, this message translates to:
+  /// **'Conversation options'**
+  String get chatOptions;
+
+  /// No description provided for @chatBlock.
+  ///
+  /// In en, this message translates to:
+  /// **'Block'**
+  String get chatBlock;
+
+  /// No description provided for @chatUnblock.
+  ///
+  /// In en, this message translates to:
+  /// **'Unblock'**
+  String get chatUnblock;
+
+  /// No description provided for @chatBlockConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Block {name}?'**
+  String chatBlockConfirm(String name);
+
+  /// No description provided for @chatBlockExplain.
+  ///
+  /// In en, this message translates to:
+  /// **'Neither of you will be able to message the other. Earlier messages stay visible, and you can unblock at any time.'**
+  String get chatBlockExplain;
+
+  /// No description provided for @chatBlockExplainCompany.
+  ///
+  /// In en, this message translates to:
+  /// **'Neither of you will be able to message the other, except in the conversation of an order that is not over yet. Earlier messages stay visible, and you can unblock at any time.'**
+  String get chatBlockExplainCompany;
+
+  /// No description provided for @chatBlockOrderGoesOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Your order continues, and you may be contacted by phone.'**
+  String get chatBlockOrderGoesOn;
+
+  /// No description provided for @chatBlocked.
+  ///
+  /// In en, this message translates to:
+  /// **'Blocked.'**
+  String get chatBlocked;
+
+  /// No description provided for @chatUnblocked.
+  ///
+  /// In en, this message translates to:
+  /// **'Unblocked.'**
+  String get chatUnblocked;
+
+  /// No description provided for @chatBlockFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not save the change. Please try again.'**
+  String get chatBlockFailed;
+
+  /// No description provided for @chatBlockedByYou.
+  ///
+  /// In en, this message translates to:
+  /// **'You blocked this person.'**
+  String get chatBlockedByYou;
+
+  /// No description provided for @chatCannotSend.
+  ///
+  /// In en, this message translates to:
+  /// **'Messages cannot be sent in this conversation.'**
+  String get chatCannotSend;
+
+  /// No description provided for @swCancelRefund.
+  ///
+  /// In en, this message translates to:
+  /// **'You sent a payment receipt. Contact the company to get your money back.'**
+  String get swCancelRefund;
+
+  /// No description provided for @swAgreement.
+  ///
+  /// In en, this message translates to:
+  /// **'Agreement with the company'**
+  String get swAgreement;
+
+  /// No description provided for @swAgreementCompany.
+  ///
+  /// In en, this message translates to:
+  /// **'Agreement with the customer'**
+  String get swAgreementCompany;
+
+  /// No description provided for @swAgreedPrice.
+  ///
+  /// In en, this message translates to:
+  /// **'Agreed price'**
+  String get swAgreedPrice;
+
+  /// No description provided for @swPaymentTime.
+  ///
+  /// In en, this message translates to:
+  /// **'When it is paid'**
+  String get swPaymentTime;
+
+  /// No description provided for @swBefore.
+  ///
+  /// In en, this message translates to:
+  /// **'Before the visit'**
+  String get swBefore;
+
+  /// No description provided for @swAfter.
+  ///
+  /// In en, this message translates to:
+  /// **'After the work is done'**
+  String get swAfter;
+
+  /// No description provided for @swAgreementHint.
+  ///
+  /// In en, this message translates to:
+  /// **'If this does not suit you, message the company or cancel the request before the work starts.'**
+  String get swAgreementHint;
+
+  /// No description provided for @swSuggestedTime.
+  ///
+  /// In en, this message translates to:
+  /// **'The time you suggested'**
+  String get swSuggestedTime;
+
+  /// No description provided for @swPayment.
+  ///
+  /// In en, this message translates to:
+  /// **'Payment'**
+  String get swPayment;
+
+  /// No description provided for @swPayCompany.
+  ///
+  /// In en, this message translates to:
+  /// **'Pay the company'**
+  String get swPayCompany;
+
+  /// No description provided for @swPayHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Transfer the amount to one of the company’s accounts, then upload a picture of the receipt.'**
+  String get swPayHint;
+
+  /// No description provided for @swRefused.
+  ///
+  /// In en, this message translates to:
+  /// **'The company could not confirm your receipt. Check the transfer and send a new one.'**
+  String get swRefused;
+
+  /// No description provided for @swConfirmed.
+  ///
+  /// In en, this message translates to:
+  /// **'The company confirmed your payment.'**
+  String get swConfirmed;
+
+  /// No description provided for @swSubmitted.
+  ///
+  /// In en, this message translates to:
+  /// **'Your receipt arrived and the company is checking it.'**
+  String get swSubmitted;
+
+  /// No description provided for @swPayLater.
+  ///
+  /// In en, this message translates to:
+  /// **'You pay here after the work is done.'**
+  String get swPayLater;
+
+  /// No description provided for @swReceiptFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The receipt could not be sent. Please try again.'**
+  String get swReceiptFailed;
+
+  /// No description provided for @swReceiptChat.
+  ///
+  /// In en, this message translates to:
+  /// **'I sent the payment receipt for “{name}”.'**
+  String swReceiptChat(String name);
+
+  /// No description provided for @swSave.
+  ///
+  /// In en, this message translates to:
+  /// **'Save the agreement'**
+  String get swSave;
+
+  /// No description provided for @swSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Agreement saved. The customer was told.'**
+  String get swSaved;
+
+  /// No description provided for @swSavedNotTold.
+  ///
+  /// In en, this message translates to:
+  /// **'Agreement saved, but the message did not reach the customer. Tell them in the chat.'**
+  String get swSavedNotTold;
+
+  /// No description provided for @swSaveFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The agreement could not be saved. The request may have changed.'**
+  String get swSaveFailed;
+
+  /// No description provided for @swPriceInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter the agreed price.'**
+  String get swPriceInvalid;
+
+  /// No description provided for @swPickTechnician.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose the technician'**
+  String get swPickTechnician;
+
+  /// No description provided for @swTechnician.
+  ///
+  /// In en, this message translates to:
+  /// **'Technician'**
+  String get swTechnician;
+
+  /// No description provided for @swLocked.
+  ///
+  /// In en, this message translates to:
+  /// **'The customer sent the receipt, so the price and payment time cannot change.'**
+  String get swLocked;
+
+  /// No description provided for @swChatIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'Details of your request “{name}”:'**
+  String swChatIntro(String name);
+
+  /// No description provided for @swChatBefore.
+  ///
+  /// In en, this message translates to:
+  /// **'Price: {price}, paid before the visit.'**
+  String swChatBefore(String price);
+
+  /// No description provided for @swChatAfter.
+  ///
+  /// In en, this message translates to:
+  /// **'Price: {price}, paid after the work is done.'**
+  String swChatAfter(String price);
+
+  /// No description provided for @swChatVisit.
+  ///
+  /// In en, this message translates to:
+  /// **'Visit time: {time}.'**
+  String swChatVisit(String time);
+
+  /// No description provided for @swChatTechnician.
+  ///
+  /// In en, this message translates to:
+  /// **'Technician: {name}.'**
+  String swChatTechnician(String name);
+
+  /// No description provided for @swCompanyWaitBefore.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for the customer’s receipt. Work starts only after the payment is confirmed.'**
+  String get swCompanyWaitBefore;
+
+  /// No description provided for @swCompanyWaitAfter.
+  ///
+  /// In en, this message translates to:
+  /// **'The customer pays after the work is done.'**
+  String get swCompanyWaitAfter;
+
+  /// No description provided for @swCompanyRefused.
+  ///
+  /// In en, this message translates to:
+  /// **'You refused the receipt. Waiting for a new one from the customer.'**
+  String get swCompanyRefused;
+
+  /// No description provided for @swConfirmPay.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm payment'**
+  String get swConfirmPay;
+
+  /// No description provided for @swRefuse.
+  ///
+  /// In en, this message translates to:
+  /// **'Refuse the receipt'**
+  String get swRefuse;
+
+  /// No description provided for @swPayConfirmedDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Payment confirmed.'**
+  String get swPayConfirmedDone;
+
+  /// No description provided for @swPayRefusedDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Receipt refused. The customer can send another.'**
+  String get swPayRefusedDone;
+
+  /// No description provided for @swPayAnswerFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The payment could not be updated.'**
+  String get swPayAnswerFailed;
+
+  /// No description provided for @swChatConfirmed.
+  ///
+  /// In en, this message translates to:
+  /// **'The payment for “{name}” is confirmed. Thank you.'**
+  String swChatConfirmed(String name);
+
+  /// No description provided for @swChatRefused.
+  ///
+  /// In en, this message translates to:
+  /// **'We could not confirm the receipt for “{name}”. Check the transfer and send a new one from the request page.'**
+  String swChatRefused(String name);
+
+  /// No description provided for @swTagConfirmed.
+  ///
+  /// In en, this message translates to:
+  /// **'Payment confirmed'**
+  String get swTagConfirmed;
+
+  /// No description provided for @swTagWaiting.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for confirmation'**
+  String get swTagWaiting;
+
+  /// No description provided for @swTechSection.
+  ///
+  /// In en, this message translates to:
+  /// **'Service requests'**
+  String get swTechSection;
+
+  /// No description provided for @swTechTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Service request'**
+  String get swTechTitle;
+
+  /// No description provided for @swTechStart.
+  ///
+  /// In en, this message translates to:
+  /// **'I started the work'**
+  String get swTechStart;
+
+  /// No description provided for @swTechDone.
+  ///
+  /// In en, this message translates to:
+  /// **'I finished the work'**
+  String get swTechDone;
+
+  /// No description provided for @swTechDoneAsk.
+  ///
+  /// In en, this message translates to:
+  /// **'Did you finish the work? This cannot be undone.'**
+  String get swTechDoneAsk;
+
+  /// No description provided for @swTechWait.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for the customer’s payment. You can start once it is confirmed.'**
+  String get swTechWait;
+
+  /// No description provided for @swTechPayAfter.
+  ///
+  /// In en, this message translates to:
+  /// **'The customer pays the company after the work is done.'**
+  String get swTechPayAfter;
+
+  /// No description provided for @notifServiceAssignedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'New service request for you'**
+  String get notifServiceAssignedTitle;
+
+  /// No description provided for @notifServiceAssignedBody.
+  ///
+  /// In en, this message translates to:
+  /// **'The company assigned you “{product}”.'**
+  String notifServiceAssignedBody(String product);
+
+  /// No description provided for @notifServiceDoneTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Service completed'**
+  String get notifServiceDoneTitle;
+
+  /// No description provided for @notifServiceDoneBody.
+  ///
+  /// In en, this message translates to:
+  /// **'The technician finished “{product}”.'**
+  String notifServiceDoneBody(String product);
+
+  /// No description provided for @notifServiceJobCancelledBody.
+  ///
+  /// In en, this message translates to:
+  /// **'The service request “{product}” was cancelled.'**
+  String notifServiceJobCancelledBody(String product);
 }
 
 class _AppLocalizationsDelegate

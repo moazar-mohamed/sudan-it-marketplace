@@ -37,6 +37,23 @@ export function dayTime(d: Date | null, now = new Date()): string {
   return d.toLocaleDateString(LOCALE, { day: 'numeric', month: 'long' });
 }
 
+/** The separator above a day's chat messages: «اليوم», «أمس», or the date. */
+export function dayLabel(d: Date, now = new Date()): string {
+  if (sameDay(d, now)) return t('اليوم');
+  const yesterday = new Date(now);
+  yesterday.setDate(now.getDate() - 1);
+  if (sameDay(d, yesterday)) return t('أمس');
+  return d.toLocaleDateString(LOCALE, { day: 'numeric', month: 'long', year: 'numeric' });
+}
+
+/** The first message the company had not seen when it opened the chat, or null. */
+export function firstUnreadId(messages: { id: string; senderRole: string; createdAt: Date | null }[], lastReadAt: Date | null): string | null {
+  for (const m of messages) {
+    if (m.senderRole === 'customer' && m.createdAt && (lastReadAt === null || m.createdAt > lastReadAt)) return m.id;
+  }
+  return null;
+}
+
 export function longDate(d: Date | null): string {
   if (!d) return '—';
   return d.toLocaleDateString(LOCALE, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });

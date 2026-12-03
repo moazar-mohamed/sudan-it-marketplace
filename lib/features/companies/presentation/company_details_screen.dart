@@ -18,10 +18,17 @@ import '../../../core/localization/l10n_extension.dart';
 import '../../reviews/domain/review.dart';
 import '../../reviews/presentation/reviews_providers.dart';
 import '../../../core/widgets/back_to_top.dart';
+import '../../chats/presentation/widgets/contact_company_button.dart';
+import '../../company_services/domain/entities/company_service.dart';
+import '../../company_services/presentation/company_service_providers.dart';
+import '../../customer_dashboard/presentation/widgets/home_service_view.dart';
+import '../../services/domain/entities/catalog_service.dart';
+import '../../services/presentation/service_providers.dart';
 
 /// A company's page as on sictm.net (`pages/CompanyPage.tsx`): a tile with
 /// the logo, the name, the stars, the address, the phone, «عرض على الخريطة»
-/// and the city label; then «نبذة عن الشركة», the reviews and its products.
+/// the city label and «تواصل»; then «نبذة عن الشركة», the reviews, its
+/// products and its services.
 class CompanyDetailsScreen extends ConsumerWidget {
   const CompanyDetailsScreen({
     super.key,
@@ -31,16 +38,9 @@ class CompanyDetailsScreen extends ConsumerWidget {
   final Company company;
 
   List<Product> _getCompanyProducts(List<Product> allProducts) {
-    return allProducts.where((product) {
-      if (product.companyId != null && product.companyId == company.id) {
-        return true;
-      }
-      if (product.companyName != null &&
-          product.companyName!.toLowerCase() == company.name.toLowerCase()) {
-        return true;
-      }
-      return false;
-    }).toList();
+    return allProducts
+        .where((product) => product.companyId == company.id)
+        .toList();
   }
 
   @override
@@ -56,6 +56,25 @@ class CompanyDetailsScreen extends ConsumerWidget {
     final phone = displayPhone(company.phone);
     final rawPhone = company.phone?.trim() ?? '';
     final point = company.coordinates;
+    // This company's own offers of catalogue services, one card each.
+    final services = [
+      for (final listing in buildServiceListings(
+        services:
+            ref.watch(marketplaceServicesProvider).asData?.value ??
+            const <CatalogService>[],
+        links:
+            ref.watch(allActiveCompanyServicesProvider).asData?.value ??
+            const <CompanyService>[],
+        companies: [company],
+      ))
+        for (final offer in listing.offers)
+          if (offer.companyId == company.id)
+            ServiceListing(
+              service: listing.service,
+              offers: [offer],
+              companies: {company.id: company},
+            ),
+    ];
     final facts = AppTextStyles.body.copyWith(
       fontSize: 14,
       color: colors.textSecondary,
@@ -161,6 +180,15 @@ class CompanyDetailsScreen extends ConsumerWidget {
                               companyId: company.id,
                               spaceAbove: 8,
                             ),
+                            const SizedBox(height: 14),
+                            SizedBox(
+                              width: 180,
+                              child: ContactCompanyButton.company(
+                                key: const ValueKey('company-contact'),
+                                companyId: company.id,
+                                companyName: company.name,
+                              ),
+                            ),
                           ],
                         ),
                       ),
@@ -183,6 +211,16 @@ class CompanyDetailsScreen extends ConsumerWidget {
                     if (i > 0) const SizedBox(height: 16),
                     SiteProductCard(product: companyProducts[i]),
                   ],
+                if (services.isNotEmpty) ...[
+                  const SizedBox(height: 24),
+                  SiteSectionTitle(
+                    title: l10n.companyServicesCount(services.length),
+                  ),
+                  for (int i = 0; i < services.length; i++) ...[
+                    if (i > 0) const SizedBox(height: 16),
+                    SiteServiceCard(listing: services[i], companyPage: true),
+                  ],
+                ],
               ],
             ),
           ),

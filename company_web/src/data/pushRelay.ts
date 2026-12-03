@@ -11,6 +11,26 @@ import { auth } from '../firebase';
 export const PUSH_RELAY_URL: string =
   (import.meta.env.VITE_PUSH_RELAY_URL as string | undefined) ?? 'https://sudan-it-push.moazermohamed528.workers.dev';
 
+/**
+ * Asks the relay to put this browser's push address in the topic of the
+ * platform's broadcasts to companies (or take it out, when the admin switched
+ * them off): phones do it themselves, a browser cannot. Never throws.
+ */
+export async function followTopics(webToken: string, fetchImpl: typeof fetch = fetch): Promise<boolean> {
+  try {
+    const token = await auth.currentUser?.getIdToken();
+    if (!token) return false;
+    const response = await fetchImpl(`${PUSH_RELAY_URL}/push`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ webToken }),
+    });
+    return response.ok;
+  } catch {
+    return false;
+  }
+}
+
 /** Asks the relay to push a chat message this person just sent (to the customer's phones and browsers). Never throws. */
 export async function pushChatMessage(chatId: string, messageId: string, fetchImpl: typeof fetch = fetch): Promise<boolean> {
   try {

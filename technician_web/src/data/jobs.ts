@@ -1,3 +1,4 @@
+import { compareVisits } from './visit';
 import { searchRanked, suggestCorrection, type SearchField } from './searchRanking';
 import type { ChatRole, GeoPoint, Job, JobChat, OrderStatus } from './types';
 
@@ -50,7 +51,10 @@ export function jobDistanceKm(job: Job, from: GeoPoint | null): number | null {
 /** One decimal under 10 km, rounded above (as the app). */
 export const formatKm = (km: number): string => (km < 10 ? km.toFixed(1) : String(Math.round(km)));
 
-/** Among open jobs: payment confirmed first, then the nearest when known, else the oldest. */
+/**
+ * Among open jobs: payment confirmed first, then the earliest fixed visit,
+ * then the nearest when known, else the oldest.
+ */
 export function nextJob(jobs: Job[], from: GeoPoint | null): Job | null {
   const open = jobs.filter(isOpenJob);
   if (open.length === 0) return null;
@@ -58,6 +62,8 @@ export function nextJob(jobs: Job[], from: GeoPoint | null): Job | null {
     const aPaid = a.paymentStatus === 'confirmed' ? 0 : 1;
     const bPaid = b.paymentStatus === 'confirmed' ? 0 : 1;
     if (aPaid !== bPaid) return aPaid - bPaid;
+    const byVisit = compareVisits(a.visit, b.visit);
+    if (byVisit !== 0) return byVisit;
     const aKm = jobDistanceKm(a, from);
     const bKm = jobDistanceKm(b, from);
     if (aKm !== null && bKm !== null && aKm !== bKm) return aKm - bKm;
@@ -96,6 +102,9 @@ export function directionsUrl(job: Job): string | null {
   if (job.deliveryMethod === 'delivery' && text) return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(text)}`;
   return null;
 }
+
+/** The id of the job's conversation with its customer (a service request has one per technician). */
+export const techChatId = (job: Job): string => (job.kind === 'service' ? `svc__${job.id}__${job.technicianId}` : job.id);
 
 /** The short reference people read out: the first 8 characters of the id. */
 export const shortId = (id: string): string => (id.length > 8 ? id.slice(0, 8) : id);

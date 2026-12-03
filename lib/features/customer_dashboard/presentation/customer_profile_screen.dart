@@ -21,6 +21,7 @@ import '../../favorites/presentation/favorites_screen.dart';
 import '../../auth/presentation/auth_state.dart';
 import '../../auth/domain/entities/user_profile.dart';
 import '../../auth/domain/exceptions/auth_exception.dart';
+import 'delete_account_screen.dart';
 import 'profile_controller.dart';
 import '../../auth/presentation/auth_error_messages.dart';
 import '../../../core/localization/l10n_extension.dart';
@@ -187,7 +188,9 @@ class _CustomerProfileScreenState extends ConsumerState<CustomerProfileScreen> {
           onEdit: () => _startEditing(profile),
           onCancel: () => _cancelEditing(profile),
           onSave: () => _saveProfile(profile),
-          onChangePassword: _showChangePasswordSheet,
+          onChangePassword: ref.watch(hasPasswordProvider)
+              ? _showChangePasswordSheet
+              : null,
           onSignOut: () => ref.read(authControllerProvider.notifier).signOut(),
         );
       },
@@ -362,7 +365,8 @@ class _ProfileContent extends StatelessWidget {
   final VoidCallback onEdit;
   final VoidCallback onCancel;
   final VoidCallback onSave;
-  final VoidCallback onChangePassword;
+  /// Null for an account with no password here (Google sign-in).
+  final VoidCallback? onChangePassword;
   final VoidCallback onSignOut;
 
   @override
@@ -486,11 +490,12 @@ class _ProfileContent extends StatelessWidget {
             label: l10n.profileEdit,
             onTap: onEdit,
           ),
-          SiteRow(
-            icon: Icons.lock_outline,
-            label: l10n.profileChangePassword,
-            onTap: onChangePassword,
-          ),
+          if (onChangePassword != null)
+            SiteRow(
+              icon: Icons.lock_outline,
+              label: l10n.profileChangePassword,
+              onTap: onChangePassword,
+            ),
           SiteRow(
             icon: Icons.favorite_border,
             label: l10n.favoritesTitle,
@@ -527,6 +532,15 @@ class _ProfileContent extends StatelessWidget {
                   label: l10n.commonSignOut,
                   expand: true,
                   onPressed: onSignOut,
+                ),
+                const SizedBox(height: 8),
+                TextButton(
+                  key: const ValueKey('profile-delete-account'),
+                  onPressed: () => push(const DeleteAccountScreen()),
+                  child: Text(
+                    l10n.deleteAccountMine,
+                    style: TextStyle(color: context.colors.errorText),
+                  ),
                 ),
               ],
             ),

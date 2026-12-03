@@ -28,6 +28,13 @@ class TechnicianJobDestination extends PushDestination {
   final String orderId;
 }
 
+/// A service request opened from a push, as its technician sees it.
+class TechnicianServiceDestination extends PushDestination {
+  const TechnicianServiceDestination(this.requestId);
+
+  final String requestId;
+}
+
 class CustomerOrderDestination extends PushDestination {
   const CustomerOrderDestination(this.orderId);
 
@@ -104,6 +111,17 @@ PushDestination? pushDestination(Map<String, dynamic> data, UserProfile profile)
   if (text('type') == 'customer_tech_chat_message') {
     final orderId = text('orderId');
     if (orderId.isEmpty) return null;
+    // A service request's: svc__{request}__{technician}.
+    if (orderId.startsWith('svc__')) {
+      final requestId = orderId.split('__')[1];
+      return switch ((text('role'), profile.role)) {
+        ('customer', UserRole.customer) =>
+          ServiceRequestDestination(requestId, asCompany: false),
+        ('technician', UserRole.technician) =>
+          TechnicianServiceDestination(requestId),
+        _ => null,
+      };
+    }
     return switch ((text('role'), profile.role)) {
       ('customer', UserRole.customer) => CustomerOrderDestination(orderId),
       ('technician', UserRole.technician) => TechnicianJobDestination(orderId),
@@ -151,6 +169,8 @@ PushDestination? pushDestination(Map<String, dynamic> data, UserProfile profile)
         ServiceRequestDestination(serviceRequestId, asCompany: true),
       ('customer', UserRole.customer) =>
         ServiceRequestDestination(serviceRequestId, asCompany: false),
+      ('technician', UserRole.technician) =>
+        TechnicianServiceDestination(serviceRequestId),
       _ => null,
     };
   }

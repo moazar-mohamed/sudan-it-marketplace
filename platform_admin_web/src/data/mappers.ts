@@ -147,6 +147,15 @@ export function mapReport(id: string, d: DocumentData): Report {
     subject: str(d.subject),
     details: str(d.details),
     orderRef: str(d.orderRef),
+    chatRef:
+      d.chatRef && typeof d.chatRef === 'object' && typeof d.chatRef.chatId === 'string'
+        ? {
+            chatId: str(d.chatRef.chatId),
+            messageId: str(d.chatRef.messageId),
+            text: str(d.chatRef.text),
+            senderRole: d.chatRef.senderRole === 'company' || d.chatRef.senderRole === 'technician' ? d.chatRef.senderRole : 'customer',
+          }
+        : null,
     status: REPORT_STATUS_SET.includes(d.status) ? (d.status as ReportStatus) : 'new',
     resolution: str(d.resolution),
     createdAt: toDate(d.createdAt),

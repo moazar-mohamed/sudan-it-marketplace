@@ -1,4 +1,5 @@
 import '../../domain/entities/order_entity.dart';
+import '../../domain/entities/visit_slot.dart';
 import '../../domain/repositories/orders_repository.dart';
 import '../datasources/orders_remote_data_source.dart';
 import '../models/order_model.dart';
@@ -139,6 +140,24 @@ class OrdersRepositoryImpl implements OrdersRepository {
     final order = await _remoteDataSource.confirmPayment(orderId);
     return order.toEntity();
   }
+
+  @override
+  Future<void> suggestVisit({required String orderId, required VisitSlot slot}) =>
+      _remoteDataSource.suggestVisit(orderId: orderId, slot: slot);
+
+  @override
+  Future<void> setVisit({required String orderId, required VisitSlot slot}) =>
+      _remoteDataSource.setVisit(orderId: orderId, slot: slot);
+
+  @override
+  Future<void> requestCancel({required String orderId, required String note}) =>
+      _remoteDataSource.requestCancel(orderId: orderId, note: note);
+
+  @override
+  Future<void> declineCancelRequest({
+    required String orderId,
+    required String reply,
+  }) => _remoteDataSource.declineCancelRequest(orderId: orderId, reply: reply);
 
   @override
   Future<void> cancelOrder({

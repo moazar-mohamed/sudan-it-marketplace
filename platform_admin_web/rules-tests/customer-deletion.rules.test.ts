@@ -194,8 +194,7 @@ describe('the profile and the record', () => {
     // An admin deleting their own account is covered by admin-trash.rules.test.ts.
   });
 
-  it('are not open to the customer themselves or to a company', async () => {
-    await assertFails(raw({ actor: 'cust1' }));
+  it('are not open to a company or another customer', async () => {
     await assertFails(raw({ actor: 'ca1' }));
     await assertFails(raw({ actor: 'cust2', uid: 'cust1' }));
   });
@@ -210,12 +209,12 @@ describe('the profile and the record', () => {
     await assertFails(deleteDoc(doc(as('pa'), 'deleted_accounts', 'cust1')));
   });
 
-  it('is read by the person it is about and by Platform Admin, listed by nobody', async () => {
+  it('is read by the person it is about and by Platform Admin, listed by nobody else', async () => {
     await assertSucceeds(raw());
     await assertSucceeds(getDoc(doc(as('cust1'), 'deleted_accounts', 'cust1')));
     await assertSucceeds(getDoc(doc(as('pa'), 'deleted_accounts', 'cust1')));
     await assertFails(getDoc(doc(as('cust2'), 'deleted_accounts', 'cust1')));
-    await assertFails(getDocs(collection(as('pa'), 'deleted_accounts')));
+    await assertFails(getDocs(collection(as('cust2'), 'deleted_accounts')));
     // Asking about their own when nothing was deleted is allowed and says "no".
     await assertSucceeds(getDoc(doc(as('cust2'), 'deleted_accounts', 'cust2')));
   });

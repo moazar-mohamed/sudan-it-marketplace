@@ -1,4 +1,5 @@
 import 'dart:async';
+import '../../domain/entities/visit_slot.dart';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/foundation.dart' show listEquals;
@@ -741,6 +742,71 @@ class FirestoreOrdersRemoteDataSource implements OrdersRemoteDataSource {
   /// under the same id). Any other order is cancelled without touching stock.
   /// The security rules enforce all of this too.
   @override
+  Future<void> suggestVisit({required String orderId, required VisitSlot slot}) =>
+      _visitUpdate(orderId, 'preferredVisit', slot);
+
+  @override
+  Future<void> setVisit({required String orderId, required VisitSlot slot}) =>
+      _visitUpdate(orderId, 'visit', slot);
+
+  /// The customer's suggestion is its own write (the order's create is near
+  /// the rules' expression limit); the company's time goes the same way.
+  Future<void> _visitUpdate(String orderId, String field, VisitSlot slot) async {
+    try {
+      await _firestore.collection(_ordersCollection).doc(orderId).update({
+        field: slot.toMap(),
+        'updatedAt': FieldValue.serverTimestamp(),
+      });
+    } on FirebaseException catch (error) {
+      throw AppException(
+        error.code == 'permission-denied'
+            ? AppErrorCode.orderUpdateStatusDenied
+            : AppErrorCode.orderUpdateStatusFailed,
+        detail: error.code,
+      );
+    }
+  }
+
+  @override
+  Future<void> requestCancel({
+    required String orderId,
+    required String note,
+  }) => _cancelRequestUpdate(orderId, {
+    'cancelRequestStatus': 'pending',
+    'cancelRequestNote': note.trim(),
+    'cancelRequestedAt': FieldValue.serverTimestamp(),
+  });
+
+  @override
+  Future<void> declineCancelRequest({
+    required String orderId,
+    required String reply,
+  }) => _cancelRequestUpdate(orderId, {
+    'cancelRequestStatus': 'declined',
+    'cancelRequestReply': reply.trim(),
+    'cancelRequestDecidedAt': FieldValue.serverTimestamp(),
+  });
+
+  Future<void> _cancelRequestUpdate(
+    String orderId,
+    Map<String, dynamic> fields,
+  ) async {
+    try {
+      await _firestore.collection(_ordersCollection).doc(orderId).update({
+        ...fields,
+        'updatedAt': FieldValue.serverTimestamp(),
+      });
+    } on FirebaseException catch (error) {
+      throw AppException(
+        error.code == 'permission-denied'
+            ? AppErrorCode.orderCancelNotAllowed
+            : AppErrorCode.orderCancelFailed,
+        detail: error.code,
+      );
+    }
+  }
+
+  @override
   Future<void> cancelOrder({
     required String orderId,
     required OrderCancelReason reason,
@@ -762,6 +828,7 @@ class FirestoreOrdersRemoteDataSource implements OrdersRemoteDataSource {
                 (paymentWaiting ||
                     data['paymentStatus'] == PaymentStatus.confirmed.value);
         final reasonAllowed = reason == OrderCancelReason.company ||
+            reason == OrderCancelReason.customerRequest ||
             paymentWaiting;
         if (!cancellable || !reasonAllowed) {
           throw const AppException(AppErrorCode.orderCancelNotAllowed);

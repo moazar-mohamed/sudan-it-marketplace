@@ -1,4 +1,5 @@
 import type { DocumentData, Timestamp } from 'firebase/firestore';
+import { readVisitSlot } from './visit';
 import type {
   CancelReason,
   CatalogService,
@@ -54,6 +55,8 @@ export function mapProduct(id: string, d: DocumentData): Product {
     status: d.status === 'draft' || d.status === 'archived' ? d.status : 'published',
     sku: str(d.sku),
     lowStockThreshold: typeof d.lowStockThreshold === 'number' && Number.isInteger(d.lowStockThreshold) ? d.lowStockThreshold : null,
+    condition: d.condition === 'used' || d.condition === 'refurbished' ? d.condition : 'new',
+    warrantyMonths: typeof d.warrantyMonths === 'number' && Number.isInteger(d.warrantyMonths) && d.warrantyMonths > 0 ? d.warrantyMonths : 0,
     specificationsOrder: order,
     categoryId: typeof d.categoryId === 'string' && d.categoryId ? d.categoryId : null,
     price: numOrNull(d.price),
@@ -88,7 +91,7 @@ const orderStatus = (v: unknown): OrderStatus =>
 const paymentStatus = (v: unknown): PaymentStatus => (v === 'confirmed' ? 'confirmed' : 'pending_verification');
 const deliveryMethod = (v: unknown): DeliveryMethod => (v === 'pickup' ? 'pickup' : 'delivery');
 const cancelReason = (v: unknown): CancelReason | null =>
-  v === 'company' || v === 'expired' || v === 'out_of_stock' || v === 'admin' ? v : null;
+  v === 'company' || v === 'expired' || v === 'out_of_stock' || v === 'admin' || v === 'customer_request' ? v : null;
 const n = (v: unknown, fallback: number): number => (typeof v === 'number' && Number.isFinite(v) ? v : fallback);
 
 export function mapOrder(id: string, d: DocumentData): Order {
@@ -118,6 +121,8 @@ export function mapOrder(id: string, d: DocumentData): Order {
     deliveryLongitude: numOrNull(d.deliveryLongitude),
     technicianId: str(d.technicianId),
     technicianName: str(d.technicianName),
+    preferredVisit: readVisitSlot(d.preferredVisit),
+    visit: readVisitSlot(d.visit),
     // An order stored without the flag took its stock when it was placed.
     stockReserved: d.stockReserved !== false,
     stockReleased: d.stockReleased === true,
@@ -125,6 +130,9 @@ export function mapOrder(id: string, d: DocumentData): Order {
     cancelledAt: toDate(d.cancelledAt),
     cancelNote: str(d.cancelNote),
     refundedAt: toDate(d.refundedAt),
+    cancelRequestStatus: d.cancelRequestStatus === 'pending' || d.cancelRequestStatus === 'declined' ? d.cancelRequestStatus : null,
+    cancelRequestNote: str(d.cancelRequestNote),
+    cancelRequestReply: str(d.cancelRequestReply),
     // A just-written order has no server time yet.
     createdAt: toDate(d.createdAt) ?? new Date(),
     updatedAt: toDate(d.updatedAt),
@@ -261,6 +269,7 @@ export function mapChat(id: string, d: DocumentData): Chat {
     serviceRequestId: str(d.serviceRequestId),
     serviceName: str(d.serviceName),
     productId: str(d.productId),
+    companyServiceId: str(d.companyServiceId),
     customerId: str(d.customerId),
     companyId: str(d.companyId),
     customerName: str(d.customerName),
@@ -280,6 +289,21 @@ export function mapMessage(id: string, d: DocumentData): ChatMessage {
     senderName: str(d.senderName),
     text: str(d.text),
     createdAt: toDate(d.createdAt),
+    replyTo:
+      d.replyTo && typeof d.replyTo === 'object' && typeof d.replyTo.id === 'string'
+        ? { id: d.replyTo.id, text: str(d.replyTo.text), senderRole: d.replyTo.senderRole === 'company' ? 'company' : 'customer' }
+        : null,
+    editedAt: toDate(d.editedAt),
+    deleted: d.deleted === true,
+    editCount: typeof d.editCount === 'number' ? d.editCount : 0,
+    image:
+      d.image && typeof d.image.toBase64 === 'function'
+        ? {
+            src: `data:image/jpeg;base64,${d.image.toBase64()}`,
+            width: typeof d.imageWidth === 'number' ? d.imageWidth : 0,
+            height: typeof d.imageHeight === 'number' ? d.imageHeight : 0,
+          }
+        : null,
   };
 }
 

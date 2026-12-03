@@ -4,6 +4,7 @@ import '../../../core/localization/error_messages.dart';
 import '../../../core/localization/locale_controller.dart';
 import '../../auth/presentation/auth_providers.dart';
 import '../domain/entities/chat_conversation.dart';
+import '../domain/entities/chat_message.dart';
 import '../domain/repositories/chats_repository.dart';
 import 'chat_providers.dart';
 import '../../../core/logging/debug_log.dart';
@@ -23,6 +24,8 @@ class ChatActions {
     required ChatConversation conversation,
     required ChatParticipantRole role,
     required String text,
+    ChatMessage? replyTo,
+    ChatImage? image,
   }) async {
     final senderId = _ref.read(currentUserIdProvider);
     if (senderId == null) {
@@ -40,7 +43,46 @@ class ChatActions {
             senderRole: role,
             senderName: senderName,
             text: text,
+            replyTo: replyTo == null
+                ? null
+                : ChatReply(
+                    id: replyTo.id,
+                    text: replyTo.text,
+                    senderRole: replyTo.senderRole,
+                  ),
+            image: image,
           );
+      return null;
+    } catch (error) {
+      return localizedErrorMessage(_ref.read(appLocalizationsProvider), error);
+    }
+  }
+
+  /// Edits the viewer's own message; null on success, or an error message.
+  Future<String?> edit({
+    required String chatId,
+    required ChatMessage message,
+    required String text,
+  }) async {
+    try {
+      await _ref
+          .read(chatsRepositoryProvider)
+          .editMessage(chatId: chatId, message: message, text: text);
+      return null;
+    } catch (error) {
+      return localizedErrorMessage(_ref.read(appLocalizationsProvider), error);
+    }
+  }
+
+  /// Deletes the viewer's own message for both sides.
+  Future<String?> delete({
+    required String chatId,
+    required ChatMessage message,
+  }) async {
+    try {
+      await _ref
+          .read(chatsRepositoryProvider)
+          .deleteMessage(chatId: chatId, message: message);
       return null;
     } catch (error) {
       return localizedErrorMessage(_ref.read(appLocalizationsProvider), error);
@@ -82,6 +124,22 @@ class ChatActions {
         companyName: companyName,
         companyServiceId: companyServiceId,
         serviceName: serviceName,
+      ),
+    );
+  }
+
+  /// The customer's general chat with a company (the «تواصل» button on the
+  /// company page).
+  Future<ChatOpenResult> openCompanyChat({
+    required String companyId,
+    required String companyName,
+  }) {
+    return _openInquiry(
+      (repository, customerId, customerName) => repository.openCompanyChat(
+        customerId: customerId,
+        customerName: customerName,
+        companyId: companyId,
+        companyName: companyName,
       ),
     );
   }

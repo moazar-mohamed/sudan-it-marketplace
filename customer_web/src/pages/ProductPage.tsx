@@ -9,6 +9,8 @@ import { useCatalog } from '../data/DataProvider';
 import {
   categoryColor,
   categoryName,
+  conditionLabel,
+  warrantyLabel,
   formatDate,
   formatPrice,
   hasActiveOffer,
@@ -17,7 +19,10 @@ import {
   ratingKey,
   salePrice,
 } from '../data/format';
+import { relatedProducts } from '../data/browse';
 import { useProductDoc } from '../data/hooks';
+import type { Product } from '../data/types';
+import { ProductCard } from '../components/ProductCard';
 import { isOnSale } from '../data/mappers';
 import { recordProductView } from '../data/usage';
 import { CompareButton } from '../components/Compare';
@@ -28,7 +33,7 @@ import { t } from '../i18n';
 
 export function ProductPage() {
   const { id = '' } = useParams();
-  const { products, companies, tree, profile, loading, error } = useCatalog();
+  const { products, companies, tree, profile, servingIds, loading, error } = useCatalog();
   const listed = products.find((p) => p.id === id);
   // A link can name a product that left the marketplace (sold out, its company
   // went inactive): it reads as out of stock, so it cannot be bought from here.
@@ -72,6 +77,8 @@ export function ProductPage() {
   const images = product.imageUrls;
   const shotIndex = Math.min(shot, Math.max(0, images.length - 1));
   const mainImage = images[shotIndex] ?? product.imageUrl;
+  const serves = servingIds ? (p: Product) => p.companyId === '' || servingIds.has(p.companyId) : undefined;
+  const related = relatedProducts(product, products, tree, serves);
 
   return (
     <main className="stack">
@@ -100,9 +107,13 @@ export function ProductPage() {
         </div>
 
         <div className="product-info">
-          <span className={available ? 'status ok' : 'status off'}>
-            {available ? t('متوفر ({0})', product.stockCount) : t('غير متوفر في المخزون')}
-          </span>
+          <div className="product-states">
+            <span className={available ? 'status ok' : 'status off'}>
+              {available ? t('متوفر ({0})', product.stockCount) : t('غير متوفر في المخزون')}
+            </span>
+            <span className={`status ${product.condition && product.condition !== 'new' ? 'warn' : 'info'}`}>{conditionLabel(product.condition)}</span>
+            {warrantyLabel(product.warrantyMonths) && <span className="status ok">{warrantyLabel(product.warrantyMonths)}</span>}
+          </div>
           <div className="title-row">
             <PageTitle title={product.name} />
             <h1>{product.name}</h1>
@@ -201,6 +212,18 @@ export function ProductPage() {
         </section>
       )}
       <ReviewsSection field="targetId" id={product.id} />
+
+      {related.length > 0 && (
+        <section>
+          <div className="section-title">
+            <h2>{t('منتجات مشابهة')}</h2>
+            {category && <Link to={`/category/${category.id}`} className="more">{t('عرض الكل ←')}</Link>}
+          </div>
+          <div className="pcards">
+            {related.map((p) => <ProductCard key={p.id} product={p} />)}
+          </div>
+        </section>
+      )}
     </main>
   );
 }

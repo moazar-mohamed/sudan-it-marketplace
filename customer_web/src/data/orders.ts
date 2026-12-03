@@ -1,6 +1,8 @@
 import { FirebaseError } from 'firebase/app';
+import { suggestVisit } from './visit';
 import {
   Bytes,
+  updateDoc,
   doc,
   getDoc,
   getDocFromServer,
@@ -14,15 +16,14 @@ import { auth, db } from '../firebase';
 import { pushNotification } from './pushRelay';
 import { formatDateTime, isAvailable, salePrice } from './format';
 import { mapOrder, mapProduct } from './mappers';
-import type { Company, Order, OrderDraft, OrderStatus, PickupPoint, Product, ReceiptImage } from './types';
+import type { Company, Conversation, Order, OrderDraft, OrderStatus, PickupPoint, Product, ReceiptImage } from './types';
+import { openOrderChat, sendMessage } from './chats';
 import { t } from '../i18n';
 
 // Port of the app's order layer (firestore_orders_remote_data_source.dart,
 // order_pricing.dart, order_quota.dart). The rules recompute every amount from
 // the product, so what is written here has to match them exactly.
 
-/** The flat delivery charge; keep in step with standardDeliveryFee() in firestore.rules. */
-export const STANDARD_DELIVERY_FEE = 15000;
 export const DELIVERY_ADDRESS_MAX = 500;
 export const CUSTOMER_NAME_MAX = 120;
 const ORDERS_PER_DAY = 10;
@@ -208,6 +209,11 @@ export async function placeOrder(draft: OrderDraft, receipt: ReceiptImage): Prom
     throw new OrderRefused(t('تعذر إنشاء الطلب. يرجى المحاولة مرة أخرى.'));
   }
 
+  // The suggested visit time is its own write (the order's own rules are at their limit):
+  // best effort, the customer can still suggest it from the order's page.
+  if (draft.installationSelected && draft.preferredVisit) {
+    await suggestVisit(draft.id, draft.preferredVisit).catch(() => undefined);
+  }
   const placed = await getDoc(orderRef);
   const order = mapOrder(draft.id, placed.data() ?? {});
   // A notification that fails to send never undoes the order.
@@ -236,9 +242,9 @@ export async function notifyCompany(order: Pick<Order, 'id' | 'companyId' | 'pro
   void pushNotification(id);
 }
 
-/** The stored image of one order, read on demand: every read spends the free quota. */
-export async function loadReceipt(orderId: string): Promise<Blob | null> {
-  const snap = await getDoc(doc(db, 'order_receipts', orderId));
+/** The stored image of one order or service request, read on demand: every read spends the free quota. */
+export async function loadReceipt(orderId: string, collection: 'order_receipts' | 'service_receipts' = 'order_receipts'): Promise<Blob | null> {
+  const snap = await getDoc(doc(db, collection, orderId));
   const image = snap.data()?.image;
   if (!(image instanceof Bytes)) return null;
   return new Blob([new Uint8Array(image.toUint8Array())], { type: 'image/jpeg' });
@@ -267,7 +273,37 @@ const CANCEL_REASON: Record<string, string> = {
   expired: t('أُلغي تلقائياً: لم يُتحقق من الدفع خلال 24 ساعة.'),
   out_of_stock: t('أُلغي لأن المنتج نفد قبل تأكيد الدفع. تعيد الشركة المبلغ المحوّل خارج التطبيق.'),
   admin: t('ألغته المنصة.'),
+  customer_request: t('أُلغي بناءً على طلبك، بعد موافقة الشركة.'),
 };
+
+export const CANCEL_REQUEST_MAX = 300;
+
+/** Whether the customer may ask to cancel [o] now. */
+export const canRequestCancel = (o: Order): boolean =>
+  o.orderStatus === 'processing' &&
+  (o.paymentStatus === 'pending_verification' || o.paymentStatus === 'confirmed') &&
+  o.cancelRequestStatus !== 'pending';
+
+/**
+ * The customer asks the company to cancel [order], saying why. The company
+ * accepts (and gives the money back) or declines. The request also goes into
+ * the order's chat, so the company hears about it at once (best effort).
+ */
+export async function requestCancel(customerId: string, order: Order, note: string): Promise<void> {
+  const reason = note.trim().slice(0, CANCEL_REQUEST_MAX);
+  await updateDoc(doc(db, 'orders', order.id), {
+    cancelRequestStatus: 'pending',
+    cancelRequestNote: reason,
+    cancelRequestedAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  });
+  try {
+    const chatId = await openOrderChat(customerId, order);
+    await sendMessage({ id: chatId, customerName: order.customerName } as Conversation, customerId, t('طلب إلغاء الطلب: {0}', reason));
+  } catch {
+    /* the request itself is saved */
+  }
+}
 
 /** What happened to a cancelled order, and how the money comes back. */
 export function cancelledLines(o: Order): string[] {

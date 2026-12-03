@@ -342,3 +342,74 @@ describe('an inquiry carries real names only', () => {
     await assertFails(open(as('cust1'), serviceChat('cust1', 'c1_svc1', extra)));
   });
 });
+
+/** The customer's general conversation with a company («تواصل» on the company page). */
+const companyChat = (customerId: string, companyId = 'c1', extra: Record<string, unknown> = {}) => ({
+  id: `${customerId}_company_${companyId}`,
+  serviceRequestId: null,
+  orderId: null,
+  customerId,
+  companyId,
+  customerName: customerId,
+  companyName: `Company ${companyId}`,
+  serviceName: '',
+  productName: '',
+  createdAt: serverTimestamp(),
+  updatedAt: serverTimestamp(),
+  ...extra,
+});
+
+describe('talking to a company from its page', () => {
+  it('a customer opens one conversation with the company, under its fixed id', async () => {
+    await assertSucceeds(open(as('cust1'), companyChat('cust1')));
+    expect(await stored('cust1_company_c1')).toMatchObject({
+      customerId: 'cust1',
+      companyId: 'c1',
+      companyName: 'Company c1',
+      productName: '',
+      serviceName: '',
+    });
+  });
+
+  it('asking again reopens it: a second create never overwrites the first', async () => {
+    await assertSucceeds(open(as('cust1'), companyChat('cust1')));
+    await assertFails(open(as('cust1'), companyChat('cust1')));
+  });
+
+  it("the id is the caller's own, for that very company", async () => {
+    await assertFails(open(as('cust1'), { ...companyChat('cust1'), id: 'cust2_company_c1' }));
+    await assertFails(open(as('cust1'), { ...companyChat('cust1'), id: 'cust1_company_c2' }));
+    await assertFails(open(as('cust1'), { ...companyChat('cust1'), id: 'cust1_product_c1' }));
+  });
+
+  it('names the company as it names itself, and nothing else', async () => {
+    await assertFails(open(as('cust1'), companyChat('cust1', 'c1', { companyName: 'Fake Ltd' })));
+    await assertFails(open(as('cust1'), companyChat('cust1', 'c1', { productName: 'Router' })));
+    await assertFails(open(as('cust1'), companyChat('cust1', 'c1', { serviceName: 'Network setup' })));
+    await assertFails(open(as('cust1'), companyChat('cust1', 'c1', { customerName: 'Someone else' })));
+    await assertFails(open(as('cust1'), companyChat('cust1', 'c1', { unexpected: true })));
+  });
+
+  it('not with a deactivated or missing company', async () => {
+    await assertFails(open(as('cust1'), companyChat('cust1', 'cOff')));
+    await assertFails(open(as('cust1'), companyChat('cust1', 'ghost')));
+  });
+
+  it('only an active customer can open it, for themself', async () => {
+    await assertFails(open(as('custOff'), companyChat('custOff')));
+    for (const uid of ['ca1', 'ca2', 'tech1', 'pa1']) {
+      await assertFails(open(as(uid), companyChat(uid)));
+    }
+    await assertFails(open(anon(), companyChat('cust1')));
+  });
+
+  it('the two of them talk in it; nobody else reads it', async () => {
+    await assertSucceeds(open(as('cust1'), companyChat('cust1')));
+    await assertSucceeds(sendMessage(as('cust1'), 'cust1_company_c1', 'cust1', 'customer'));
+    await assertSucceeds(sendMessage(as('ca1'), 'cust1_company_c1', 'ca1', 'company'));
+    for (const uid of ['cust2', 'ca2', 'tech1', 'pa1']) {
+      await assertFails(getDoc(doc(as(uid), 'chats', 'cust1_company_c1')));
+    }
+    await assertFails(sendMessage(as('ca2'), 'cust1_company_c1', 'ca2', 'company'));
+  });
+});

@@ -22,6 +22,7 @@ import 'technician_job_status_actions.dart';
 import '../../../../core/localization/l10n_extension.dart';
 import '../../../tech_chat/domain/tech_chat.dart';
 import '../../../tech_chat/presentation/tech_chat_screen.dart';
+import '../../../orders/presentation/widgets/order_visit.dart';
 
 OrderEntity? _findJob(List<OrderEntity>? jobs, String orderId) {
   if (jobs == null) {
@@ -133,6 +134,13 @@ class _JobBody extends ConsumerWidget {
               label: l10n.orderContactPhone,
               value: displayPhone(job.contactPhone),
               valueTextDirection: TextDirection.ltr,
+            ),
+            TechnicianInfoRow(
+              key: const ValueKey('technician-job-visit-row'),
+              label: l10n.visitTitle,
+              value: job.visit != null
+                  ? visitLabel(l10n, job.visit!)
+                  : l10n.techVisitNotFixed,
             ),
             TechnicianInfoRow(
               label: isDelivery

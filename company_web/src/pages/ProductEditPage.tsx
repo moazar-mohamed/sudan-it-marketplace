@@ -4,7 +4,8 @@ import { useCompanyData } from '../data/CompanyData';
 import { useCategoryLookup } from '../data/categories';
 import { discountPercent, hasActiveOffer, hasEndedOffer, LOW_STOCK_THRESHOLD, money, parseNumber, unitsText } from '../data/format';
 import { createProduct, productImageFolder, updateProductFields, type ProductDraft } from '../data/products';
-import type { Company, Product, ProductStatus } from '../data/types';
+import type { Company, Product, ProductCondition, ProductStatus } from '../data/types';
+import { PRODUCT_CONDITIONS } from '../data/types';
 import { usdPrice, usdText } from '../data/usdPricing';
 import { CategorySelect } from '../ui/CategorySelect';
 import { GalleryField } from '../ui/GalleryField';
@@ -28,6 +29,9 @@ interface FormState {
   status: ProductStatus;
   sku: string;
   threshold: string;
+  condition: ProductCondition;
+  /** Months, as typed ('' or 0 = no warranty). */
+  warranty: string;
   categoryId: string | null;
   /** In pounds, in dollars (worked out from the company's rate), or on request. */
   priceMode: 'fixed' | 'usd' | 'onRequest';
@@ -54,6 +58,8 @@ function toForm(p?: Product): FormState {
     status: p?.status ?? 'published',
     sku: p?.sku ?? '',
     threshold: numText(p?.lowStockThreshold ?? null),
+    condition: p?.condition ?? 'new',
+    warranty: p && p.warrantyMonths > 0 ? String(p.warrantyMonths) : '',
     categoryId: p?.categoryId ?? null,
     priceMode: p?.priceUsd != null ? 'usd' : p && p.price === null ? 'onRequest' : 'fixed',
     price: numText(p?.price ?? null),
@@ -99,6 +105,8 @@ function toDraft(f: FormState, rate: number | null): ProductDraft {
     status: f.status,
     sku: f.sku.trim(),
     lowStockThreshold: f.threshold.trim() === '' ? null : parseNumber(f.threshold),
+    condition: f.condition,
+    warrantyMonths: f.warranty.trim() === '' ? 0 : (parseNumber(f.warranty) ?? 0),
   };
 }
 
@@ -110,6 +118,8 @@ const LABELS: Record<keyof ProductDraft, string> = {
   status: t('الحالة'),
   sku: t('رمز المنتج'),
   lowStockThreshold: t('حد التنبيه'),
+  condition: t('حالة المنتج'),
+  warrantyMonths: t('الضمان'),
   categoryId: t('التصنيف'),
   price: t('السعر'),
   description: t('الوصف'),
@@ -138,6 +148,7 @@ interface Errors {
   stock?: string;
   sku?: string;
   threshold?: string;
+  warranty?: string;
   specs: Record<number, string>;
 }
 
@@ -158,6 +169,10 @@ function validate(
   if (f.threshold.trim() !== '') {
     const limit = parseNumber(f.threshold);
     if (limit === null || !Number.isInteger(limit) || limit < 0 || limit > 100000) e.threshold = t('اكتب عددًا صحيحًا من 0 إلى 100000، أو اتركه فارغًا لاستعمال الحد العام.');
+  }
+  if (f.warranty.trim() !== '') {
+    const months = parseNumber(f.warranty);
+    if (months === null || !Number.isInteger(months) || months < 0 || months > 120) e.warranty = t('اكتب عدد أشهر الضمان: عددًا صحيحًا من 0 إلى 120، أو اتركه فارغًا.');
   }
   if (f.priceMode === 'usd') {
     const usd = parseNumber(f.usd);
@@ -193,7 +208,7 @@ function validate(
   return e;
 }
 
-const hasErrors = (e: Errors) => !!(e.name || e.brand || e.category || e.price || e.installationPrice || e.stock || e.sku || e.threshold || Object.keys(e.specs).length);
+const hasErrors = (e: Errors) => !!(e.name || e.brand || e.category || e.price || e.installationPrice || e.stock || e.sku || e.threshold || e.warranty || Object.keys(e.specs).length);
 
 export function ProductEditPage() {
   const { id } = useParams();
@@ -425,6 +440,27 @@ function Editor({
                       : <>{t('انتهى عرضه. إن غيّرت السعر إلى ما يساوي سعر العرض أو أقل أُزيل العرض المنتهي.')}</>}
                   </Banner>
                 )}
+              </div>
+            </section>
+
+            <section className="card" aria-label={t('الحالة والضمان')}>
+              <div className="card-h"><h2>{t('الحالة والضمان')}</h2></div>
+              <div className="card-b stack" style={{ gap: 14 }}>
+                <div className="fld">
+                  <span>{t('حالة المنتج')}</span>
+                  <div className="seg" role="group" aria-label={t('حالة المنتج')}>
+                    {PRODUCT_CONDITIONS.map((c) => (
+                      <button key={c} type="button" className={form.condition === c ? 'on' : ''} aria-pressed={form.condition === c} onClick={() => set('condition', c)}>
+                        {c === 'new' ? t('جديد') : c === 'used' ? t('مستعمل') : t('مجدّد')}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <div className="fld" style={{ maxWidth: 240 }}>
+                  <label htmlFor="warranty">{t('الضمان (بالأشهر)')}</label>
+                  <input id="warranty" className={`inp ltr${showErr(errors.warranty) ? ' err' : ''}`} inputMode="numeric" placeholder={t('بلا ضمان')} value={form.warranty} onChange={(e) => set('warranty', e.target.value)} />
+                  {showErr(errors.warranty) ? <span className="errt">{errors.warranty}</span> : <span className="hint">{t('اتركه فارغًا إن لم يكن عليه ضمان. 12 = سنة.')}</span>}
+                </div>
               </div>
             </section>
 

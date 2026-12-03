@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/localization/app_locale.dart';
 import '../../../core/localization/l10n_extension.dart';
@@ -12,6 +13,7 @@ import '../../../core/theme/app_text_styles.dart';
 import '../../../core/theme/theme_controller.dart';
 import '../../../core/widgets/app_widgets.dart';
 import '../../../l10n/app_localizations.dart';
+import '../../auth/domain/entities/user_role.dart';
 import '../../chats/presentation/chat_providers.dart';
 import '../../customer_dashboard/presentation/profile_controller.dart';
 import '../../push/domain/push_categories.dart';
@@ -76,7 +78,28 @@ class SettingsScreen extends ConsumerWidget {
                 ),
               ],
             ),
-            if (pushOn && kinds.isNotEmpty) ...[
+            if (pushOn && role == UserRole.customer) ...[
+              const SizedBox(height: AppSpacing.s12),
+              _SettingsGroup(
+                children: [
+                  for (final group in PushGroup.values)
+                    _SettingsRow(
+                      key: ValueKey('settings-push-group-${group.name}'),
+                      icon: _pushGroupIcon(group),
+                      title: _pushGroupTitle(l10n, group),
+                      subtitle: l10n.pushGroupCount(
+                        group.kinds.where(prefs.isOn).length,
+                        group.kinds.length,
+                      ),
+                      onTap: () => Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => _PushGroupScreen(group),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ] else if (pushOn && kinds.isNotEmpty) ...[
               const SizedBox(height: AppSpacing.s20),
               _GroupLabel(l10n.settingsPushKindsTitle),
               Padding(
@@ -90,21 +113,7 @@ class SettingsScreen extends ConsumerWidget {
               _SettingsGroup(
                 children: [
                   for (final kind in kinds)
-                    _PushKindRow(
-                      key: ValueKey('settings-push-${kind.key}'),
-                      icon: _pushKindIcon(kind),
-                      title: _pushKindTitle(l10n, kind),
-                      hint: _pushKindHint(l10n, kind),
-                      value: prefs.isOn(kind),
-                      onChanged: (value) {
-                        final uid = ref.read(currentUserIdProvider);
-                        if (uid == null) return;
-                        ref
-                            .read(pushPrefsStoreProvider)
-                            .set(uid, kind, value)
-                            .catchError((Object _) {});
-                      },
-                    ),
+                    _pushKindRow(context, ref, kind, prefs),
                 ],
               ),
             ],
@@ -133,42 +142,21 @@ class SettingsScreen extends ConsumerWidget {
                   ),
                 ),
               ),
+              _SettingsRow(
+                key: const ValueKey('settings-privacy'),
+                icon: Icons.privacy_tip_outlined,
+                title: l10n.privacyPolicy,
+                onTap: () => launchUrl(
+                  Uri.parse('https://sictm.net/privacy'),
+                  mode: LaunchMode.externalApplication,
+                ),
+              ),
             ],
           ),
         ],
       ),
     );
   }
-
-  IconData _pushKindIcon(PushCategory kind) => switch (kind) {
-        PushCategory.orders => Icons.receipt_long_outlined,
-        PushCategory.chat => Icons.chat_bubble_outline_rounded,
-        PushCategory.serviceRequests => Icons.build_circle_outlined,
-        PushCategory.reports => Icons.flag_outlined,
-        PushCategory.platform => Icons.campaign_outlined,
-        PushCategory.cityAnnouncements => Icons.location_city_outlined,
-        PushCategory.usdRate => Icons.currency_exchange_rounded,
-      };
-
-  String _pushKindTitle(AppLocalizations l10n, PushCategory kind) => switch (kind) {
-        PushCategory.orders => l10n.pushKindOrders,
-        PushCategory.chat => l10n.pushKindChat,
-        PushCategory.serviceRequests => l10n.pushKindServiceRequests,
-        PushCategory.reports => l10n.pushKindReports,
-        PushCategory.platform => l10n.pushKindPlatform,
-        PushCategory.cityAnnouncements => l10n.pushKindCity,
-        PushCategory.usdRate => l10n.pushKindUsdRate,
-      };
-
-  String _pushKindHint(AppLocalizations l10n, PushCategory kind) => switch (kind) {
-        PushCategory.orders => l10n.pushKindOrdersHint,
-        PushCategory.chat => l10n.pushKindChatHint,
-        PushCategory.serviceRequests => l10n.pushKindServiceRequestsHint,
-        PushCategory.reports => l10n.pushKindReportsHint,
-        PushCategory.platform => l10n.pushKindPlatformHint,
-        PushCategory.cityAnnouncements => l10n.pushKindCityHint,
-        PushCategory.usdRate => l10n.pushKindUsdRateHint,
-      };
 
   Future<void> _pickLanguage(
     BuildContext context,
@@ -221,6 +209,110 @@ class SettingsScreen extends ConsumerWidget {
     );
     if (picked == null) return;
     await ref.read(themeModeControllerProvider.notifier).setMode(picked);
+  }
+}
+
+IconData _pushKindIcon(PushCategory kind) => switch (kind) {
+      PushCategory.orders => Icons.receipt_long_outlined,
+      PushCategory.chat => Icons.chat_bubble_outline_rounded,
+      PushCategory.serviceRequests => Icons.build_circle_outlined,
+      PushCategory.reports => Icons.flag_outlined,
+      PushCategory.platform => Icons.campaign_outlined,
+      PushCategory.cityAnnouncements => Icons.location_city_outlined,
+      PushCategory.usdRate => Icons.currency_exchange_rounded,
+      PushCategory.announcements => Icons.local_offer_outlined,
+    };
+
+String _pushKindTitle(AppLocalizations l10n, PushCategory kind) => switch (kind) {
+      PushCategory.orders => l10n.pushKindOrders,
+      PushCategory.chat => l10n.pushKindChat,
+      PushCategory.serviceRequests => l10n.pushKindServiceRequests,
+      PushCategory.reports => l10n.pushKindReports,
+      PushCategory.platform => l10n.pushKindPlatform,
+      PushCategory.cityAnnouncements => l10n.pushKindCity,
+      PushCategory.usdRate => l10n.pushKindUsdRate,
+      PushCategory.announcements => l10n.pushKindAnnouncements,
+    };
+
+String _pushKindHint(AppLocalizations l10n, PushCategory kind) => switch (kind) {
+      PushCategory.orders => l10n.pushKindOrdersHint,
+      PushCategory.chat => l10n.pushKindChatHint,
+      PushCategory.serviceRequests => l10n.pushKindServiceRequestsHint,
+      PushCategory.reports => l10n.pushKindReportsHint,
+      PushCategory.platform => l10n.pushKindPlatformHint,
+      PushCategory.cityAnnouncements => l10n.pushKindCityHint,
+      PushCategory.usdRate => l10n.pushKindUsdRateHint,
+      PushCategory.announcements => l10n.pushKindAnnouncementsHint,
+    };
+
+IconData _pushGroupIcon(PushGroup group) => switch (group) {
+      PushGroup.orders => Icons.receipt_long_outlined,
+      PushGroup.messages => Icons.chat_bubble_outline_rounded,
+      PushGroup.news => Icons.local_offer_outlined,
+    };
+
+String _pushGroupTitle(AppLocalizations l10n, PushGroup group) =>
+    switch (group) {
+      PushGroup.orders => l10n.pushGroupOrders,
+      PushGroup.messages => l10n.pushGroupMessages,
+      PushGroup.news => l10n.pushGroupNews,
+    };
+
+/// The row of one kind, saving its switch to the account.
+Widget _pushKindRow(
+  BuildContext context,
+  WidgetRef ref,
+  PushCategory kind,
+  PushPrefs prefs,
+) {
+  final l10n = context.l10n;
+  return _PushKindRow(
+    key: ValueKey('settings-push-${kind.key}'),
+    icon: _pushKindIcon(kind),
+    title: _pushKindTitle(l10n, kind),
+    hint: _pushKindHint(l10n, kind),
+    value: prefs.isOn(kind),
+    onChanged: (value) {
+      final uid = ref.read(currentUserIdProvider);
+      if (uid == null) return;
+      ref
+          .read(pushPrefsStoreProvider)
+          .set(uid, kind, value)
+          .catchError((Object _) {});
+    },
+  );
+}
+
+/// One group's page: a switch for each of its kinds.
+class _PushGroupScreen extends ConsumerWidget {
+  const _PushGroupScreen(this.group);
+
+  final PushGroup group;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = context.l10n;
+    final prefs =
+        ref.watch(pushPrefsProvider).asData?.value ?? const PushPrefs();
+    return Scaffold(
+      appBar: AppBar(title: Text(_pushGroupTitle(l10n, group))),
+      body: AppCenteredList(
+        children: [
+          _SettingsGroup(
+            children: [
+              for (final kind in group.kinds)
+                _pushKindRow(context, ref, kind, prefs),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.s12),
+          Text(
+            l10n.settingsPushKindsHint,
+            style: AppTextStyles.body
+                .copyWith(color: context.colors.textSecondary),
+          ),
+        ],
+      ),
+    );
   }
 }
 
@@ -301,12 +393,16 @@ class _SettingsRow extends StatelessWidget {
     super.key,
     required this.icon,
     required this.title,
+    this.subtitle,
     this.value = '',
     required this.onTap,
   });
 
   final IconData icon;
   final String title;
+
+  /// A line under the title.
+  final String? subtitle;
   final String value;
   final VoidCallback onTap;
 
@@ -315,7 +411,7 @@ class _SettingsRow extends StatelessWidget {
     final colors = context.colors;
     return Semantics(
       button: true,
-      label: value.isEmpty ? title : '$title, $value',
+      label: [title, ?subtitle, if (value.isNotEmpty) value].join(', '),
       excludeSemantics: true,
       child: InkWell(
         onTap: onTap,
@@ -330,7 +426,21 @@ class _SettingsRow extends StatelessWidget {
               children: [
                 AppIconTile(icon: icon, size: 40, iconSize: AppSize.iconMd),
                 const SizedBox(width: AppSpacing.s12),
-                Expanded(child: Text(title, style: AppTextStyles.bodyStrong)),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(title, style: AppTextStyles.bodyStrong),
+                      if (subtitle != null)
+                        Text(
+                          subtitle!,
+                          style: AppTextStyles.body.copyWith(
+                            color: colors.textSecondary,
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
                 const SizedBox(width: AppSpacing.s8),
                 if (value.isNotEmpty)
                   ConstrainedBox(

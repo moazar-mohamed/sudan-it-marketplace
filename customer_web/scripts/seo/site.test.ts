@@ -40,7 +40,14 @@ describe('the public catalog pages', () => {
   it('writes a product page with its price, a link to buy, and structured data', () => {
     const { files } = render([product('p1', { description: 'سطر 1\nسطر 2', specifications: { 'المعالج': 'i5' }, specificationsOrder: ['المعالج'] })]);
     const html = files.get('catalog/product/p1/index.html') as string;
-    expect(html).toContain('<title>منتج p1 | سوق السودان للتقنية</title>');
+    expect(html).toContain('<title>سعر منتج p1 في السودان | SICTM</title>');
+    // The summary (price, seller, country) comes before the company's own text.
+    expect(html).toContain('<meta name="description" content="منتج p1 من HP بسعر 1,000 SDG لدى النيل &lt;للحلول&gt; في السودان. اطلب مباشرة على SICTM. سطر 1 سطر 2">');
+    // A brand already in the name is not said twice.
+    const named = render([product('p2', { name: 'HP LaserJet' })]).files.get('catalog/product/p2/index.html') as string;
+    expect(named).toContain('content="HP LaserJet بسعر 1,000 SDG');
+    // The page itself still names the product alone.
+    expect(html).toContain('<h1>منتج p1</h1>');
     expect(html).toContain(`<link rel="canonical" href="${SITE}/catalog/product/p1/">`);
     expect(html).toContain('1,000 SDG');
     expect(html).toContain('href="/product/p1"');
@@ -99,5 +106,6 @@ describe('the public catalog pages', () => {
     const { files, counts } = render([]);
     expect(counts.products).toBe(0);
     expect(files.get('catalog/index.html')).toContain('لا منتجات معروضة الآن');
+    expect(files.get('catalog/index.html')).toContain('<title>سوق السودان للتقنية SICTM – أجهزة وخدمات تقنية في السودان</title>');
   });
 });

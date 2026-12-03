@@ -10,6 +10,58 @@ import { SidePanel, SplitView } from '../components/v2';
 import { useI18n } from '../i18n/I18nProvider';
 import { en, type TranslationKey } from '../i18n/dictionary';
 import { matchesQuery } from '../utils';
+import { collection, getDocs } from 'firebase/firestore';
+import { useEffect } from 'react';
+import { db } from '../firebase';
+import type { ReportChatRef } from '../data/types';
+
+/**
+ * The reported chat message: its text as it was when reported, who wrote it,
+ * and the texts it had before each edit or its deletion (Platform Admin reads
+ * a message's history only, never the conversation itself).
+ */
+function ReportedMessage({ chatRef }: { chatRef: ReportChatRef }) {
+  const { t } = useI18n();
+  const [history, setHistory] = useState<{ id: string; text: string; kind: string }[] | null>(null);
+  useEffect(() => {
+    let live = true;
+    getDocs(collection(db, 'chats', chatRef.chatId, 'messages', chatRef.messageId, 'history')).then(
+      (snap) =>
+        live &&
+        setHistory(
+          snap.docs
+            .map((d) => ({ id: d.id, text: String(d.data().text ?? ''), kind: String(d.data().kind ?? 'edit') }))
+            .sort((a, b) => Number(a.id) - Number(b.id)),
+        ),
+      () => live && setHistory([]),
+    );
+    return () => {
+      live = false;
+    };
+  }, [chatRef.chatId, chatRef.messageId]);
+  return (
+    <>
+      <h4 className="report__label">{t('reports.message')}</h4>
+      <p className="report__details" dir="auto">
+        <Text>{chatRef.text}</Text>
+      </p>
+      <p className="muted">{t(`reports.messageBy.${chatRef.senderRole}` as TranslationKey)}</p>
+      <h4 className="report__label">{t('reports.messageHistory')}</h4>
+      {history === null ? null : history.length === 0 ? (
+        <p className="muted">{t('reports.messageHistory.none')}</p>
+      ) : (
+        <ol className="report__details">
+          {history.map((h) => (
+            <li key={h.id}>
+              <span className="muted">{t(h.kind === 'delete' ? 'reports.messageHistory.delete' : 'reports.messageHistory.edit')}: </span>
+              <Text>{h.text}</Text>
+            </li>
+          ))}
+        </ol>
+      )}
+    </>
+  );
+}
 
 const STATUS_TONE: Record<ReportStatus, Tone> = {
   new: 'warning',
@@ -85,6 +137,7 @@ function ReportDialog({ report, onClose }: { report: Report; onClose: () => void
           </div>
         )}
       </dl>
+      {report.chatRef && <ReportedMessage chatRef={report.chatRef} />}
       <h4 className="report__label">{t('reports.details')}</h4>
       <p className="report__details" dir="auto">
         {report.details}

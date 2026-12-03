@@ -135,9 +135,8 @@ const newOrder = (
   productSubtotal: 100 * quantity,
   installationSelected: false,
   installationFee: 0,
-  // Delivery costs the standard fee (standardDeliveryFee in firestore.rules).
-  deliveryFee: 15000,
-  totalAmount: 100 * quantity + 15000,
+  deliveryFee: 0,
+  totalAmount: 100 * quantity,
   deliveryAddress: 'Customer street',
   contactPhone: '+249911111111',
   deliveryMethod: 'delivery',

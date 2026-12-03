@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import type { FormEvent } from 'react';
+import { Link } from 'react-router-dom';
 import { BusyLabel } from '../components/BusyLabel';
 import { ErrorState, Skeleton } from '../components/Bits';
 import { PageTitle } from '../components/PageTitle';
@@ -19,13 +20,33 @@ import {
 } from '../data/companyApplication';
 import { useAccount, useCatalog } from '../data/DataProvider';
 import { formatDate } from '../data/format';
+import { JOIN_COMPANY_NEXT, loginPath, withNext } from '../data/nextPath';
 import { parsePhone, toE164 } from '../data/phone';
 import { t } from '../i18n';
 
 const COMPANY_PORTAL = 'https://company.sictm.net';
 
-/** «سجّل شركتك»: a company asks to join, then follows the answer here. */
+/** «سجّل شركتك»: open to everyone; only its own buttons ask for an account. */
 export function JoinCompanyPage() {
+  const { profile } = useCatalog();
+  if (profile) return <JoinCompany />;
+  return (
+    <main className="stack narrow">
+      <PageTitle title={t('سجّل شركتك')} />
+      <h1 className="page-title">{t('سجّل شركتك')}</h1>
+      <div className="tile">
+        <p className="prose" style={{ margin: 0 }}>{t('سجّل الدخول أو أنشئ حسابًا لتقديم طلب تسجيل شركتك.')}</p>
+        <div className="how-actions" style={{ marginTop: 14 }}>
+          <Link className="btn-solid" to={withNext('/register', JOIN_COMPANY_NEXT)}>{t('إنشاء حساب')}</Link>
+          <Link className="btn-line" to={loginPath(JOIN_COMPANY_NEXT)}>{t('تسجيل الدخول')}</Link>
+        </div>
+      </div>
+    </main>
+  );
+}
+
+/** Signed in: a company asks to join, then follows the answer here. */
+function JoinCompany() {
   const profile = useAccount();
   const { application, failed } = useMyApplication(profile.id);
   const [editing, setEditing] = useState(false);

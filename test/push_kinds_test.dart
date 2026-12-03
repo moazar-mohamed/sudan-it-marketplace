@@ -132,6 +132,11 @@ void _tall(WidgetTester tester) {
   addTearDown(tester.view.reset);
 }
 
+Future<void> _openGroup(WidgetTester tester, PushGroup group) async {
+  await tester.tap(find.byKey(ValueKey('settings-push-group-${group.name}')));
+  await tester.pumpAndSettle();
+}
+
 Finder _kind(PushCategory kind) =>
     find.byKey(ValueKey('settings-push-${kind.key}'));
 
@@ -154,6 +159,7 @@ void main() {
         PushCategory.serviceRequests,
         PushCategory.reports,
         PushCategory.cityAnnouncements,
+        PushCategory.announcements,
       ]);
       expect(PushCategory.forRole(UserRole.companyAdmin), contains(PushCategory.platform));
       expect(PushCategory.forRole(UserRole.companyAdmin), isNot(contains(PushCategory.cityAnnouncements)));
@@ -164,10 +170,20 @@ void main() {
       expect(PushCategory.forRole(UserRole.platformAdmin), isEmpty);
     });
 
+    test('broadcasts reach customers and companies, each in their language', () {
+      expect(PushCategory.forRole(UserRole.companyAdmin), contains(PushCategory.announcements));
+      expect(PushCategory.forRole(UserRole.technician), isNot(contains(PushCategory.announcements)));
+      expect(platformPushTopic(UserRole.customer, 'ar'), 'platform_customers_ar');
+      expect(platformPushTopic(UserRole.companyAdmin, 'en'), 'platform_companies_en');
+      expect(platformPushTopic(UserRole.companyAdmin, 'fr'), 'platform_companies_en');
+      expect(platformPushTopic(UserRole.technician, 'ar'), isNull);
+      expect(platformPushTopic(UserRole.platformAdmin, 'ar'), isNull);
+    });
+
     test('the keys are the ones the rules and the relay know', () {
       expect(
         PushCategory.values.map((c) => c.key).toSet(),
-        {'orders', 'chat', 'serviceRequests', 'reports', 'platform', 'cityAnnouncements', 'usdRate'},
+        {'orders', 'chat', 'serviceRequests', 'reports', 'platform', 'cityAnnouncements', 'usdRate', 'announcements'},
       );
     });
 
@@ -200,17 +216,27 @@ void main() {
   });
 
   group('the switches in Settings', () {
-    testWidgets('a customer sees the five kinds, all on, and no platform messages', (tester) async {
+    test('the groups hold every kind of a customer, once', () {
+      final grouped = [for (final g in PushGroup.values) ...g.kinds];
+      expect(grouped.toSet(), PushCategory.forRole(UserRole.customer).toSet());
+      expect(grouped.length, grouped.toSet().length);
+    });
+
+    testWidgets('a customer sees three groups, each opening its kinds', (tester) async {
       _tall(tester);
-      await tester.pumpWidget(await _settings(UserRole.customer, _Store()));
+      await tester.pumpWidget(await _settings(UserRole.customer, _Store({'chat': false})));
       await tester.pumpAndSettle();
-      for (final kind in PushCategory.forRole(UserRole.customer)) {
-        expect(_kind(kind), findsOneWidget, reason: kind.key);
+      expect(find.text('1 of 2 on'), findsOneWidget);
+      expect(find.text('2 of 2 on'), findsNWidgets(2));
+      for (final group in PushGroup.values) {
+        await _openGroup(tester, group);
+        for (final kind in group.kinds) {
+          expect(_kind(kind), findsOneWidget, reason: kind.key);
+        }
+        await tester.pageBack();
+        await tester.pumpAndSettle();
       }
       expect(_kind(PushCategory.platform), findsNothing);
-      expect(find.text('What to be notified about'), findsOneWidget);
-      expect(find.text('Orders'), findsOneWidget);
-      expect(find.text('New companies in my city'), findsOneWidget);
     });
 
     testWidgets('a company admin sees platform messages, not the city kind', (tester) async {
@@ -235,6 +261,7 @@ void main() {
       _tall(tester);
       await tester.pumpWidget(await _settings(UserRole.customer, store));
       await tester.pumpAndSettle();
+      await _openGroup(tester, PushGroup.messages);
 
       await tester.tap(_kind(PushCategory.chat));
       await tester.pumpAndSettle();
@@ -246,7 +273,7 @@ void main() {
       expect(toggle.value, isFalse);
       // The others stay on.
       final orders = tester.widget<Switch>(
-        find.descendant(of: _kind(PushCategory.orders), matching: find.byType(Switch)),
+        find.descendant(of: _kind(PushCategory.reports), matching: find.byType(Switch)),
       );
       expect(orders.value, isTrue);
     });
@@ -256,6 +283,7 @@ void main() {
       _tall(tester);
       await tester.pumpWidget(await _settings(UserRole.customer, store));
       await tester.pumpAndSettle();
+      await _openGroup(tester, PushGroup.messages);
       Switch reports() => tester.widget<Switch>(
             find.descendant(of: _kind(PushCategory.reports), matching: find.byType(Switch)),
           );
@@ -270,7 +298,7 @@ void main() {
       _tall(tester);
       await tester.pumpWidget(await _settings(UserRole.customer, _Store(), masterOn: false));
       await tester.pumpAndSettle();
-      expect(_kind(PushCategory.orders), findsNothing);
+      expect(find.byKey(const ValueKey('settings-push-group-orders')), findsNothing);
       expect(find.text('What to be notified about'), findsNothing);
     });
 
@@ -278,7 +306,9 @@ void main() {
       _tall(tester);
       await tester.pumpWidget(await _settings(UserRole.customer, _Store(), language: 'ar'));
       await tester.pumpAndSettle();
-      expect(find.text('الطلبات'), findsOneWidget);
+      expect(find.text('طلباتك'), findsOneWidget);
+      expect(find.text('مفعّل 2 من 2'), findsNWidgets(3));
+      await _openGroup(tester, PushGroup.news);
       expect(find.text('شركات جديدة في مدينتي'), findsOneWidget);
     });
   });

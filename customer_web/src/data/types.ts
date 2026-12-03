@@ -1,3 +1,4 @@
+import type { VisitSlot } from './visit';
 // Shapes mirror the Firestore documents the Flutter app already reads.
 
 export type OfferBadge = 'discount' | 'special' | 'limited';
@@ -91,9 +92,18 @@ export interface Order {
   cancelledAt: Date | null;
   /** When the company recorded giving the money back (a paid order it cancelled). */
   refundedAt: Date | null;
+  /** The customer asked to cancel: waiting for the company, or declined by it. */
+  cancelRequestStatus: 'pending' | 'declined' | null;
+  /** Why the customer asked. */
+  cancelRequestNote: string;
+  /** Why the company declined. */
+  cancelRequestReply: string;
   /** The technician the company sent for the order (installation), or null before one is assigned. */
   technicianId: string | null;
   technicianName: string;
+  /** The visit time the customer suggested for the installation, and the one the company fixed. */
+  preferredVisit: VisitSlot | null;
+  visit: VisitSlot | null;
   createdAt: Date;
 }
 
@@ -118,6 +128,8 @@ export interface OrderDraft {
   deliveryCityId: string | null;
   contactPhone: string;
   deliveryMethod: DeliveryMethod;
+  /** A suggested visit time for the installation (stored just after the order). */
+  preferredVisit?: VisitSlot | null;
 }
 
 /** A receipt ready to be stored: a JPEG within the limits the rules accept. */
@@ -150,6 +162,10 @@ export interface Product extends Priced {
   /** Up to five pictures the company set (imageUrl is the first). */
   imageUrls: string[];
   createdAt: Date | null;
+  /** New (also when the company set none), used or refurbished. */
+  condition?: 'new' | 'used' | 'refurbished';
+  /** The warranty in months; 0 or absent means none. */
+  warrantyMonths?: number;
 }
 
 export interface CatalogService {
@@ -221,11 +237,19 @@ export interface Conversation {
   serviceName: string;
   productName: string;
   createdAt: Date;
+  lastMessageId: string;
   lastMessageText: string;
   lastMessageAt: Date | null;
   lastMessageSenderRole: ChatRole | null;
   customerLastReadAt: Date | null;
   companyLastReadAt: Date | null;
+}
+
+/** The message a reply quotes: its id, the start of its text, who wrote it. */
+export interface ChatReply {
+  id: string;
+  text: string;
+  senderRole: ChatRole;
 }
 
 export interface ChatMessage {
@@ -234,6 +258,15 @@ export interface ChatMessage {
   senderRole: ChatRole;
   text: string;
   createdAt: Date;
+  replyTo: ChatReply | null;
+  /** When its sender last edited it (within 15 minutes of sending). */
+  editedAt: Date | null;
+  /** Deleted by its sender: the text is gone, «حُذفت هذه الرسالة» shows. */
+  deleted: boolean;
+  /** How many edits or deletions it has had (each kept for Platform Admin). */
+  editCount: number;
+  /** A picture sent with it, ready for an <img> (a data: URL), with its size. */
+  image: { src: string; width: number; height: number } | null;
   /** Written here and not yet confirmed by the server. */
   pending: boolean;
 }
@@ -256,6 +289,16 @@ export interface ServiceRequest {
   contactPhone: string;
   status: ServiceRequestStatus;
   createdAt: Date;
+  customerName: string;
+  /** The time the customer would like, and the one the company fixed. */
+  preferredVisit: VisitSlot | null;
+  visit: VisitSlot | null;
+  /** What the company agreed with the customer; null until it records it. */
+  agreedPrice: number | null;
+  paymentTiming: 'before' | 'after' | null;
+  paymentStatus: 'none' | 'submitted' | 'confirmed' | 'rejected';
+  technicianId: string | null;
+  technicianName: string;
 }
 
 export interface ServiceRequestDraft {
@@ -274,6 +317,7 @@ export interface ServiceRequestDraft {
   longitude: number | null;
   cityId: string;
   contactPhone: string;
+  preferredVisit: VisitSlot | null;
 }
 
 export type FavoriteKind = 'product' | 'service';

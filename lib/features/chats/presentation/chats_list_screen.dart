@@ -245,6 +245,7 @@ class _ChatTile extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                if (chatSubject(context, conversation).isNotEmpty)
                 Text(
                   chatSubject(context, conversation),
                   maxLines: 1,

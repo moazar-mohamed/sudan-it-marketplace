@@ -22,7 +22,11 @@ enum PushCategory {
 
   /// "Your dollar rate is a day old", every 24 hours while a company with
   /// dollar-priced products leaves its rate as it is (a company only).
-  usdRate;
+  usdRate,
+
+  /// Offers and news Platform Admin sends to every customer or every company
+  /// (a topic push, see [platformPushTopic]).
+  announcements;
 
   /// The key in `pushPrefs`.
   String get key => name;
@@ -35,6 +39,7 @@ enum PushCategory {
             serviceRequests,
             reports,
             cityAnnouncements,
+            announcements,
           ],
         UserRole.companyAdmin => const [
             orders,
@@ -43,10 +48,38 @@ enum PushCategory {
             reports,
             platform,
             usdRate,
+            announcements,
           ],
         UserRole.technician => const [orders, chat],
         UserRole.platformAdmin => const [],
       };
+}
+
+/// The three pages a customer's kinds are grouped on (as on sictm.net).
+enum PushGroup {
+  orders([PushCategory.orders, PushCategory.serviceRequests]),
+  messages([PushCategory.chat, PushCategory.reports]),
+  news([PushCategory.cityAnnouncements, PushCategory.announcements]);
+
+  const PushGroup(this.kinds);
+
+  final List<PushCategory> kinds;
+}
+
+/// The push topic of Platform Admin's broadcasts for [role] in
+/// [languageCode] ('ar', or anything else for English): customers and company
+/// admins each have their own, so a broadcast can reach one of them or both.
+/// Null for the other roles. Keep in step with `platformTopic` in
+/// push_relay/src/texts.js.
+String? platformPushTopic(UserRole role, String languageCode) {
+  final audience = switch (role) {
+    UserRole.customer => 'customers',
+    UserRole.companyAdmin => 'companies',
+    _ => null,
+  };
+  return audience == null
+      ? null
+      : 'platform_${audience}_${languageCode == 'ar' ? 'ar' : 'en'}';
 }
 
 /// Which kinds of push a person switched off. Everything is on until then.

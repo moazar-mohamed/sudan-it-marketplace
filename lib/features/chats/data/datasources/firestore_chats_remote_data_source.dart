@@ -80,6 +80,8 @@ class FirestoreChatsRemoteDataSource implements ChatsRemoteDataSource {
     required ChatParticipantRole senderRole,
     required String senderName,
     required String text,
+    ChatReply? replyTo,
+    ChatImage? image,
   }) async {
     final chatRef = _chats.doc(chatId);
     final messageRef = chatRef.collection(_messagesCollection).doc();
@@ -91,6 +93,12 @@ class FirestoreChatsRemoteDataSource implements ChatsRemoteDataSource {
         'senderName': senderName,
         'text': text,
         'createdAt': FieldValue.serverTimestamp(),
+        'replyTo': ?(replyTo == null ? null : ChatModels.replyMap(replyTo)),
+        if (image != null) ...{
+          'image': Blob(image.bytes),
+          'imageWidth': image.width,
+          'imageHeight': image.height,
+        },
       })
       ..update(chatRef, {
         'lastMessageId': messageRef.id,
@@ -103,6 +111,59 @@ class FirestoreChatsRemoteDataSource implements ChatsRemoteDataSource {
     try {
       await batch.commit();
       return messageRef.id;
+    } on FirebaseException catch (error) {
+      throw AppException(
+        error.code == 'permission-denied'
+            ? AppErrorCode.chatSendDenied
+            : AppErrorCode.chatSendFailed,
+        detail: error.code,
+      );
+    }
+  }
+
+  @override
+  Future<void> reviseMessage({
+    required String chatId,
+    required ChatMessage message,
+    required String? text,
+  }) async {
+    final chatRef = _chats.doc(chatId);
+    final messageRef = chatRef.collection(_messagesCollection).doc(message.id);
+    final count = message.editCount + 1;
+    try {
+      final chat = await chatRef.get();
+      final batch = _firestore.batch()
+        ..update(
+          messageRef,
+          text == null
+              ? {
+                  'deleted': true,
+                  'deletedAt': FieldValue.serverTimestamp(),
+                  'text': '',
+                  'editCount': count,
+                  // A picture goes with the message.
+                  if (message.image != null) ...{
+                    'image': FieldValue.delete(),
+                    'imageWidth': FieldValue.delete(),
+                    'imageHeight': FieldValue.delete(),
+                  },
+                }
+              : {
+                  'text': text,
+                  'editedAt': FieldValue.serverTimestamp(),
+                  'editCount': count,
+                },
+        )
+        ..set(messageRef.collection('history').doc('$count'), {
+          'text': message.text,
+          'kind': text == null ? 'delete' : 'edit',
+          'at': FieldValue.serverTimestamp(),
+          'by': message.senderId,
+        });
+      if (chat.data()?['lastMessageId'] == message.id) {
+        batch.update(chatRef, {'lastMessageText': text ?? ''});
+      }
+      await batch.commit();
     } on FirebaseException catch (error) {
       throw AppException(
         error.code == 'permission-denied'
@@ -169,6 +230,24 @@ class FirestoreChatsRemoteDataSource implements ChatsRemoteDataSource {
         companyName: companyName,
         companyServiceId: companyServiceId,
         serviceName: serviceName,
+      ),
+    );
+  }
+
+  @override
+  Future<void> openCompanyChat({
+    required String customerId,
+    required String customerName,
+    required String companyId,
+    required String companyName,
+  }) {
+    return _openInquiry(
+      ChatConversation.companyChatId(customerId, companyId),
+      ChatModels.companyChatCreateMap(
+        customerId: customerId,
+        companyId: companyId,
+        customerName: customerName,
+        companyName: companyName,
       ),
     );
   }

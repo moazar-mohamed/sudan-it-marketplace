@@ -17,6 +17,12 @@ class NotificationFormat {
       NotificationTypes.paymentConfirmed => l10n.notifPaymentConfirmedTitle,
       NotificationTypes.outForDelivery => l10n.notifOutForDeliveryTitle,
       NotificationTypes.orderCompleted => l10n.notifOrderCompletedTitle,
+      NotificationTypes.technicianAssigned
+          when notification.serviceRequestId.isNotEmpty =>
+        l10n.notifServiceAssignedTitle,
+      NotificationTypes.jobCompleted
+          when notification.serviceRequestId.isNotEmpty =>
+        l10n.notifServiceDoneTitle,
       NotificationTypes.technicianAssigned =>
         l10n.notifTechnicianAssignedTitle,
       NotificationTypes.jobReady => l10n.notifJobReadyTitle,
@@ -74,6 +80,15 @@ class NotificationFormat {
       NotificationTypes.outForDelivery when named =>
         l10n.notifOutForDeliveryBody(product),
       NotificationTypes.orderCompleted => l10n.notifOrderCompletedBody,
+      NotificationTypes.technicianAssigned
+          when named && notification.serviceRequestId.isNotEmpty =>
+        l10n.notifServiceAssignedBody(product),
+      NotificationTypes.jobCompleted
+          when named && notification.serviceRequestId.isNotEmpty =>
+        l10n.notifServiceDoneBody(product),
+      NotificationTypes.jobCancelled
+          when named && notification.serviceRequestId.isNotEmpty =>
+        l10n.notifServiceJobCancelledBody(product),
       NotificationTypes.technicianAssigned when named =>
         l10n.notifTechnicianAssignedBody(product),
       NotificationTypes.jobReady when named => l10n.notifJobReadyBody(product),

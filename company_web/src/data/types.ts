@@ -1,7 +1,8 @@
+import type { VisitSlot } from './visit';
 export type OrderStatus = 'processing' | 'out_for_delivery' | 'completed' | 'cancelled';
 export type PaymentStatus = 'pending_verification' | 'confirmed';
 export type DeliveryMethod = 'delivery' | 'pickup';
-export type CancelReason = 'company' | 'expired' | 'out_of_stock' | 'admin';
+export type CancelReason = 'company' | 'expired' | 'out_of_stock' | 'admin' | 'customer_request';
 export type OfferBadge = 'discount' | 'special' | 'limited';
 
 /** How long the company has to verify a new order's payment (the rules use the same 24 hours). */
@@ -38,6 +39,10 @@ export interface Product {
   sku: string;
   /** Low-stock warning for this product; null uses the default. */
   lowStockThreshold: number | null;
+  /** New (also when not set), used or refurbished. */
+  condition: ProductCondition;
+  /** The warranty in months; 0 means none. */
+  warrantyMonths: number;
   /** Up to five pictures; the first is also `imageUrl` (so older apps show it). */
   imageUrls: string[];
   /** The order the specifications are shown in (Firestore keeps map keys alphabetically). */
@@ -81,6 +86,9 @@ export interface Order {
   deliveryLongitude: number | null;
   technicianId: string;
   technicianName: string;
+  /** The visit time the customer suggested for the installation, and the one the company fixed. */
+  preferredVisit: VisitSlot | null;
+  visit: VisitSlot | null;
   /** The order's quantity has been taken from its product's stock. */
   stockReserved: boolean;
   stockReleased: boolean;
@@ -90,6 +98,10 @@ export interface Order {
   cancelNote: string;
   /** When the company recorded giving the money back (a paid order that was cancelled). */
   refundedAt: Date | null;
+  /** The customer asked to cancel: waiting for the company, or declined. */
+  cancelRequestStatus: 'pending' | 'declined' | null;
+  cancelRequestNote: string;
+  cancelRequestReply: string;
   createdAt: Date;
   updatedAt: Date | null;
 }
@@ -192,6 +204,13 @@ export interface Review {
   createdAt: Date | null;
 }
 
+/** The message a reply quotes: its id, the start of its text, who wrote it. */
+export interface ChatReply {
+  id: string;
+  text: string;
+  senderRole: 'customer' | 'company';
+}
+
 export interface ChatMessage {
   id: string;
   senderId: string;
@@ -199,6 +218,14 @@ export interface ChatMessage {
   senderName: string;
   text: string;
   createdAt: Date | null;
+  replyTo: ChatReply | null;
+  /** When its sender last edited it (within 15 minutes of sending). */
+  editedAt: Date | null;
+  /** Deleted by its sender: «حُذفت هذه الرسالة» shows. */
+  deleted: boolean;
+  editCount: number;
+  /** A picture sent with it, ready for an <img> (a data: URL), with its size. */
+  image: { src: string; width: number; height: number } | null;
 }
 
 export interface Chat {
@@ -208,6 +235,8 @@ export interface Chat {
   serviceRequestId: string;
   serviceName: string;
   productId: string;
+  /** Set when a customer asks about one of the company's service offers. */
+  companyServiceId: string;
   customerId: string;
   companyId: string;
   customerName: string;
@@ -217,3 +246,6 @@ export interface Chat {
   lastMessageSenderRole: string;
   companyLastReadAt: Date | null;
 }
+
+export type ProductCondition = 'new' | 'used' | 'refurbished';
+export const PRODUCT_CONDITIONS: ProductCondition[] = ['new', 'used', 'refurbished'];

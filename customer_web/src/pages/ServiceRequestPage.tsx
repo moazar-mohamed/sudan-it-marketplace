@@ -6,6 +6,8 @@ import { Icon, PATHS } from '../components/Icon';
 import type { GeoPoint } from '../components/MapPicker';
 import { PhoneInput, phoneError } from '../components/PhoneInput';
 import { Select } from '../components/Select';
+import { VisitPicker } from '../components/VisitPicker';
+import type { VisitPeriod } from '../data/visit';
 import { PageTitle } from '../components/PageTitle';
 import { servesCity } from '../data/browse';
 import { useAccount, useCatalog } from '../data/DataProvider';
@@ -37,6 +39,8 @@ function RequestForm({ offer, service, company }: { offer: CompanyService; servi
   const [point, setPoint] = useState<GeoPoint | null>(null);
   const [mapOpen, setMapOpen] = useState(false);
   const [phone, setPhone] = useState(parsePhone(profile.phone));
+  const [visitDate, setVisitDate] = useState('');
+  const [visitPeriod, setVisitPeriod] = useState<VisitPeriod | ''>('');
   const [requestId] = useState(newRequestId);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState('');
@@ -74,6 +78,7 @@ function RequestForm({ offer, service, company }: { offer: CompanyService; servi
         longitude: point?.longitude ?? null,
         cityId,
         contactPhone: toE164(phone),
+        preferredVisit: visitDate && visitPeriod ? { date: visitDate, period: visitPeriod } : null,
       });
       saveFormDraft(offer.id, { details: '', address: '' });
       navigate(`/chats/${requestId}`, { replace: true, state: { note: t('تم إرسال طلبك. يمكنك الآن التحدث مع الشركة.') } });
@@ -141,6 +146,12 @@ function RequestForm({ offer, service, company }: { offer: CompanyService; servi
           )}
         </div>
         <PhoneInput label={t('رقم هاتف التواصل')} value={phone} onChange={setPhone} />
+      </section>
+
+      <section className="tile">
+        <h2>{t('موعد مناسب لزيارة الفني (اختياري)')}</h2>
+        <p className="pmeta" style={{ margin: '4px 0 0' }}>{t('الشركة تثبّت الموعد النهائي وتخبرك به.')}</p>
+        <VisitPicker date={visitDate} period={visitPeriod} onChange={(d, p) => { setVisitDate(d); setVisitPeriod(d ? p : ''); }} />
       </section>
 
       {error && <div className="error" role="alert">{error}</div>}

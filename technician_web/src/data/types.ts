@@ -1,10 +1,21 @@
+import type { VisitSlot } from './visit';
 export type OrderStatus = 'processing' | 'out_for_delivery' | 'completed' | 'cancelled';
 export type PaymentStatus = 'pending_verification' | 'confirmed';
 export type DeliveryMethod = 'delivery' | 'pickup';
 
-/** An installation job: an order assigned to this technician (only orderStatus is ever written here). */
+/**
+ * A job: an installation order assigned to this technician, or a service
+ * request (its accepted / in_progress statuses read here as processing /
+ * out_for_delivery). Only the status is ever written here.
+ */
 export interface Job {
   id: string;
+  kind: 'order' | 'service';
+  /** What the customer wrote about a service request. */
+  details: string;
+  /** A service request's agreed price, and whether the customer pays after the work. */
+  agreedPrice: number | null;
+  payAfter: boolean;
   orderStatus: OrderStatus;
   paymentStatus: PaymentStatus;
   deliveryMethod: DeliveryMethod;
@@ -21,6 +32,8 @@ export interface Job {
   companyName: string;
   technicianId: string;
   technicianName: string;
+  /** The visit time the company fixed, or null while it has not. */
+  visit: VisitSlot | null;
   createdAt: Date;
   updatedAt: Date | null;
   cancelNote: string;

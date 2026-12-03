@@ -13,6 +13,10 @@ String reportReasonLabel(BuildContext context, ReportReason reason) {
     ReportReason.productIssue => l10n.reportReasonProductIssue,
     ReportReason.appProblem => l10n.reportReasonAppProblem,
     ReportReason.other => l10n.reportReasonOther,
+    ReportReason.chatAbuse => l10n.reportReasonChat(l10n.chatReportAbuse),
+    ReportReason.chatFraud => l10n.reportReasonChat(l10n.chatReportFraud),
+    ReportReason.chatSpam => l10n.reportReasonChat(l10n.chatReportSpam),
+    ReportReason.chatOther => l10n.reportReasonChat(l10n.reportReasonOther),
   };
 }
 

@@ -40,6 +40,7 @@ enum AppErrorCode {
   technicianDeactivateDenied,
   technicianDeactivateFailed,
   companyUpdateDenied,
+  companyNameTaken,
   companyUpdateFailed,
   serviceRequestCreateDenied,
   serviceRequestCreateFailed,

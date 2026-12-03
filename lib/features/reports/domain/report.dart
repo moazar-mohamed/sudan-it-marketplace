@@ -6,11 +6,24 @@ enum ReportReason {
   companyConduct('company_conduct'),
   productIssue('product_issue'),
   appProblem('app_problem'),
-  other('other');
+  other('other'),
+
+  // A chat message reported from its conversation (only with a chatRef).
+  chatAbuse('chat_abuse'),
+  chatFraud('chat_fraud'),
+  chatSpam('chat_spam'),
+  chatOther('chat_other');
 
   const ReportReason(this.value);
 
   final String value;
+
+  /// The reasons of a reported chat message.
+  static const chatReasons = [chatAbuse, chatFraud, chatSpam, chatOther];
+
+  /// The reasons the report form offers.
+  static List<ReportReason> get formReasons =>
+      [for (final r in values) if (!chatReasons.contains(r)) r];
 
   static ReportReason fromValue(String? value) {
     for (final reason in values) {
@@ -45,6 +58,7 @@ class ReportDraft {
     required this.subject,
     required this.details,
     this.orderRef = '',
+    this.chatRef,
   });
 
   final ReportReason reason;
@@ -53,6 +67,26 @@ class ReportDraft {
 
   /// The order the report is about, as the person typed it (optional).
   final String orderRef;
+
+  /// The chat message the report is about, its text copied as it is now.
+  final ReportChatRef? chatRef;
+}
+
+/// A reported chat message: which one, its text and who wrote it.
+class ReportChatRef {
+  const ReportChatRef({
+    required this.chatId,
+    required this.messageId,
+    required this.text,
+    required this.senderRole,
+  });
+
+  final String chatId;
+  final String messageId;
+  final String text;
+
+  /// 'customer', 'company' or 'technician'.
+  final String senderRole;
 }
 
 /// One report as it is stored in `reports/{id}`.

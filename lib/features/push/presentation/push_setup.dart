@@ -4,6 +4,7 @@ import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/localization/l10n_extension.dart';
 import '../../../core/localization/locale_controller.dart';
@@ -29,13 +30,21 @@ import '../../reports/presentation/my_reports_screen.dart';
 import '../../technician/presentation/jobs/technician_job_details_screen.dart';
 import '../../technicians/presentation/technicians_providers.dart';
 import '../../service_requests/presentation/service_request_details_screen.dart';
+import '../../technician/presentation/jobs/technician_service_screen.dart';
 import '../data/push_tokens.dart';
 import '../domain/push_categories.dart';
 import 'push_destination.dart';
 import 'push_preference.dart';
 
-/// Where the city topic this phone is subscribed to is remembered.
-const _cityTopicKey = 'push_city_topic';
+/// Where the topics this phone is subscribed to are remembered.
+const _topicsKey = 'push_topics';
+
+/// Where the one city topic was remembered before broadcasts (read once).
+const _oldCityTopicKey = 'push_city_topic';
+
+/// A broadcast's link: a page of the platform's own sites only (as
+/// firestore.rules and the push relay).
+final _broadcastLink = RegExp(r'^https://((company|tech)\.)?sictm\.net(/[^ ]*)?$');
 
 /// Phone push notifications, watched once from the root widget:
 ///
@@ -56,44 +65,54 @@ final pushSetupProvider = Provider<void>((ref) {
   String? signedInUid;
   StreamSubscription<String>? tokenRefresh;
   var checkedLaunchPush = false;
-  // The topic of this phone's customer city and language, so the relay can say
-  // "a company now serves your city" with one message. Remembered on the phone
-  // so a changed city or language swaps the old topic for the new one.
-  String? cityTopic = ref.read(sharedPreferencesProvider)?.getString(_cityTopicKey);
+  // The topics this phone follows, so the relay reaches many people with one
+  // message: the customer's city ("a company now serves your city") and
+  // Platform Admin's broadcasts to customers or companies, each in the
+  // person's language. Remembered on the phone so a changed city, language,
+  // role or switch swaps the old topics for the new ones.
+  final savedPrefs = ref.read(sharedPreferencesProvider);
+  var topics = <String>{
+    ...?savedPrefs?.getStringList(_topicsKey),
+    if (savedPrefs?.getStringList(_topicsKey) == null &&
+        savedPrefs?.getString(_oldCityTopicKey) != null)
+      savedPrefs!.getString(_oldCityTopicKey)!,
+  };
+
+  Set<String> wantedTopics() {
+    final profile = ref.read(profileControllerProvider).asData?.value;
+    if (signedInUid == null || profile == null || !ref.read(pushEnabledProvider)) {
+      return const {};
+    }
+    final prefs = ref.read(pushPrefsProvider).asData?.value;
+    bool isOn(PushCategory kind) => prefs?.isOn(kind) ?? true;
+    final language = ref.read(localeControllerProvider).languageCode;
+    final cityId = profile.cityId;
+    final platform = platformPushTopic(profile.role, language);
+    return {
+      if (profile.role == UserRole.customer &&
+          cityId != null &&
+          isOn(PushCategory.cityAnnouncements))
+        cityPushTopic(cityId, language),
+      if (platform != null && isOn(PushCategory.announcements)) platform,
+    };
+  }
 
   Future<void> syncCityTopic() async {
-    final profile = ref.read(profileControllerProvider).asData?.value;
-    final cityId = profile?.cityId;
-    // Switching "new companies in my city" off leaves the topic.
-    final wantsCityPushes = ref
-            .read(pushPrefsProvider)
-            .asData
-            ?.value
-            .isOn(PushCategory.cityAnnouncements) ??
-        true;
-    final wanted = signedInUid != null &&
-            ref.read(pushEnabledProvider) &&
-            wantsCityPushes &&
-            profile?.role == UserRole.customer &&
-            cityId != null
-        ? cityPushTopic(
-            cityId,
-            ref.read(localeControllerProvider).languageCode,
-          )
-        : null;
-    if (wanted == cityTopic) return;
+    final wanted = wantedTopics();
+    if (wanted.length == topics.length && wanted.containsAll(topics)) return;
     try {
-      if (cityTopic != null) await messaging.unsubscribeFromTopic(cityTopic!);
-      if (wanted != null) await messaging.subscribeToTopic(wanted);
-      cityTopic = wanted;
-      final prefs = ref.read(sharedPreferencesProvider);
-      if (wanted == null) {
-        await prefs?.remove(_cityTopicKey);
-      } else {
-        await prefs?.setString(_cityTopicKey, wanted);
+      for (final topic in topics.difference(wanted)) {
+        await messaging.unsubscribeFromTopic(topic);
       }
+      for (final topic in wanted.difference(topics)) {
+        await messaging.subscribeToTopic(topic);
+      }
+      topics = wanted;
+      final prefs = ref.read(sharedPreferencesProvider);
+      await prefs?.setStringList(_topicsKey, wanted.toList());
+      await prefs?.remove(_oldCityTopicKey);
     } catch (error) {
-      debugLog('Push', 'city topic: $error');
+      debugLog('Push', 'topics: $error');
     }
   }
 
@@ -202,6 +221,19 @@ PushDestination? _destinationFor(Ref ref, Map<String, dynamic> data) {
 }
 
 void _open(Ref ref, Map<String, dynamic> data) {
+  // Platform Admin's broadcast: its link (one of the platform's own pages)
+  // opens in the browser; without one the app is simply opened.
+  if (data['type'] == 'platform_broadcast') {
+    final link = data['link'];
+    if (link is String && _broadcastLink.hasMatch(link)) {
+      launchUrl(Uri.parse(link), mode: LaunchMode.externalApplication)
+          .catchError((Object error) {
+        debugLog('Push', 'broadcast link: $error');
+        return false;
+      });
+    }
+    return;
+  }
   final destination = _destinationFor(ref, data);
   final navigator = appNavigatorKey.currentState;
   if (destination == null || navigator == null) return;
@@ -231,6 +263,8 @@ Widget pushDestinationScreen(PushDestination destination) {
     CompanyProductDestination(:final companyId, :final productId) =>
       CompanyProductDetailsScreen(companyId: companyId, productId: productId),
     CompanyDestination(:final companyId) => _CompanyLoader(companyId: companyId),
+    TechnicianServiceDestination(:final requestId) =>
+      TechnicianServiceScreen(requestId: requestId),
     TechnicianJobDestination(:final orderId) =>
       _TechnicianJobLoader(orderId: orderId),
     // Never pushed as a screen: _open goes back to the shell's Home instead.

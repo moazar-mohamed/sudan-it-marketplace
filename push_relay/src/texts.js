@@ -259,6 +259,32 @@ const BUILT_IN_CITIES = {
   tokar: { ar: 'طوكر', en: 'Tokar' },
 };
 
+/**
+ * The topic of Platform Admin's broadcasts the apps of [role] subscribe to,
+ * per language: customers and company admins each have their own, so a
+ * broadcast can reach one of them or both. Any other role has none (null).
+ */
+export function platformTopic(role, language) {
+  const audience = role === 'customer' ? 'customers' : role === 'company_admin' ? 'companies' : null;
+  return audience ? `platform_${audience}_${language === 'ar' ? 'ar' : 'en'}` : null;
+}
+
+const MAX_BROADCAST_TITLE = 65;
+const MAX_BROADCAST_BODY = 240;
+
+/**
+ * A broadcast's words in [language]. Platform Admin wrote them (the security
+ * rules let only an active Platform Admin write one); the English ones may be
+ * empty, and then the Arabic ones are sent. Null when there is nothing to say.
+ */
+export function broadcastText(broadcast, language) {
+  const clean = (value, max) => (typeof value === 'string' ? value.trim().slice(0, max) : '');
+  const en = { title: clean(broadcast?.titleEn, MAX_BROADCAST_TITLE), body: clean(broadcast?.bodyEn, MAX_BROADCAST_BODY) };
+  const ar = { title: clean(broadcast?.titleAr, MAX_BROADCAST_TITLE), body: clean(broadcast?.bodyAr, MAX_BROADCAST_BODY) };
+  const text = language === 'en' && en.title && en.body ? en : ar;
+  return text.title && text.body ? text : null;
+}
+
 /** The topic the apps of the customers of [cityId] subscribe to, per language. */
 export function cityTopic(cityId, language) {
   return `city_${cityId}_${language === 'ar' ? 'ar' : 'en'}`;

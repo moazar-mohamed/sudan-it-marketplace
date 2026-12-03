@@ -40,6 +40,14 @@ final signedInFirebaseUserProvider = Provider<User?>((ref) {
   return FirebaseAuth.instance.currentUser;
 });
 
+/// Whether the account has a password here. Someone who signs in only with
+/// Google has none to change (as on sictm.net).
+final hasPasswordProvider = Provider<bool>((ref) {
+  final user = ref.watch(signedInFirebaseUserProvider);
+  if (user == null) return true;
+  return user.providerData.any((p) => p.providerId == 'password');
+});
+
 final profileControllerProvider =
     AsyncNotifierProvider<ProfileController, UserProfile?>(
       ProfileController.new,

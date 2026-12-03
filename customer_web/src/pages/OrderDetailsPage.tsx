@@ -1,4 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
+import { VisitPicker } from '../components/VisitPicker';
+import { suggestVisit, visitLabel, type VisitPeriod } from '../data/visit';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { EmptyState, Skeleton } from '../components/Bits';
 import { Icon, PATHS } from '../components/Icon';
@@ -9,7 +11,8 @@ import { useAccount, useCatalog } from '../data/DataProvider';
 import { formatDateTime, formatPrice } from '../data/format';
 import { useOrder } from '../data/hooks';
 import { mapsPointUrl, mapsSearchUrl } from '../data/maps';
-import { cancelledLines, isAwaitingVerification, loadReceipt, ORDER_STATUS, paymentLabel, shortOrderId } from '../data/orders';
+import { ReceiptButton } from '../components/ReceiptButton';
+import { CANCEL_REQUEST_MAX, canRequestCancel, cancelledLines, isAwaitingVerification, ORDER_STATUS, paymentLabel, requestCancel, shortOrderId } from '../data/orders';
 import { displayPhone } from '../data/phone';
 import { orderReviewSubject } from '../data/reviews';
 import { techChatUnread, useTechChat } from '../data/techChat';
@@ -32,45 +35,6 @@ function StepTracker({ status }: { status: OrderStatus }) {
         </li>
       ))}
     </ol>
-  );
-}
-
-/** Read on demand: every read spends part of the free daily quota, so a failure is retried by hand. */
-function ReceiptButton({ orderId }: { orderId: string }) {
-  const [url, setUrl] = useState('');
-  const [state, setState] = useState<'idle' | 'loading' | 'none' | 'failed'>('idle');
-  useEffect(() => () => {
-    if (url) URL.revokeObjectURL(url);
-  }, [url]);
-
-  async function open() {
-    setState('loading');
-    try {
-      const blob = await loadReceipt(orderId);
-      if (blob) {
-        setUrl(URL.createObjectURL(blob));
-        setState('idle');
-      } else setState('none');
-    } catch {
-      setState('failed');
-    }
-  }
-
-  return (
-    <>
-      <button className="mini-btn" disabled={state === 'loading'} aria-busy={state === 'loading'} onClick={open}><BusyLabel busy={state === 'loading'} busyText={t('جارٍ تحميل الإيصال…')}>{t('عرض الإيصال')}</BusyLabel></button>
-      {state === 'none' && <span className="pmeta">{t('لا توجد صورة إيصال لهذا الطلب.')}</span>}
-      {state === 'failed' && <span className="error" style={{ marginTop: 0 }}>{t('تعذّر تحميل الإيصال. تحقق من اتصالك وحاول مرة أخرى.')}</span>}
-      {url && (
-        <div className="scrim" onMouseDown={() => setUrl('')}>
-          <div className="palette receipt-panel" role="dialog" aria-modal="true" aria-label={t('إيصال الدفع')} onMouseDown={(e) => e.stopPropagation()}>
-            <h2>{t('إيصال الدفع')}</h2>
-            <img src={url} alt={t('إيصال الدفع')} />
-            <button className="btn ghost" onClick={() => setUrl('')}>{t('إغلاق')}</button>
-          </div>
-        </div>
-      )}
-    </>
   );
 }
 
@@ -140,6 +104,130 @@ function OpenChatButton({ order }: { order: Order }) {
       </button>
       {error && <div className="error" role="alert">{error}</div>}
     </>
+  );
+}
+
+/**
+ * The customer's way to ask the company to cancel: the request and its state
+ * (waiting, or declined with the company's reason, after which they may ask
+ * again). The company accepts by cancelling the order.
+ */
+function CancelRequestCard({ order }: { order: Order }) {
+  const profile = useAccount();
+  const [open, setOpen] = useState(false);
+  const [note, setNote] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  if (order.orderStatus !== 'processing') return null;
+
+  async function send() {
+    if (note.trim() === '' || busy) return;
+    setBusy(true);
+    setError('');
+    try {
+      await requestCancel(profile.id, order, note);
+      setOpen(false);
+      setNote('');
+    } catch {
+      setError(t('تعذّر إرسال طلب الإلغاء. يرجى المحاولة مرة أخرى.'));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <section className="tile cancel-request">
+      <h2>{t('إلغاء الطلب')}</h2>
+      {order.cancelRequestStatus === 'pending' ? (
+        <div className="notice-bar warn">
+          <strong>{t('طلبت إلغاء هذا الطلب: بانتظار رد الشركة.')}</strong>
+          {order.cancelRequestNote && <p>{t('السبب: {0}', order.cancelRequestNote)}</p>}
+        </div>
+      ) : (
+        <>
+          {order.cancelRequestStatus === 'declined' && (
+            <div className="notice-bar bad">
+              <strong>{t('رفضت الشركة طلب الإلغاء.')}</strong>
+              {order.cancelRequestReply && <p>{t('ردّ الشركة: {0}', order.cancelRequestReply)}</p>}
+            </div>
+          )}
+          {canRequestCancel(order) && !open && (
+            <>
+              <p className="pmeta">{t('دفعت مبلغ هذا الطلب، لذلك تُلغيه الشركة بعد موافقتها وتعيد إليك المبلغ.')}</p>
+              <button type="button" className="btn-line" onClick={() => setOpen(true)}>{t('طلب إلغاء الطلب')}</button>
+            </>
+          )}
+          {open && (
+            <div className="stack" style={{ gap: 10 }}>
+              <textarea rows={3} maxLength={CANCEL_REQUEST_MAX} placeholder={t('لماذا تريد الإلغاء؟')} aria-label={t('سبب الإلغاء')} value={note} onChange={(e) => setNote(e.target.value)} />
+              {error && <div className="error" role="alert">{error}</div>}
+              <div className="buy-row">
+                <button type="button" className="btn-line" onClick={() => setOpen(false)}>{t('رجوع')}</button>
+                <button type="button" className="btn-solid" disabled={busy || note.trim() === ''} aria-busy={busy} onClick={send}>
+                  <BusyLabel busy={busy}>{t('إرسال طلب الإلغاء')}</BusyLabel>
+                </button>
+              </div>
+            </div>
+          )}
+        </>
+      )}
+    </section>
+  );
+}
+
+/**
+ * The technician's visit time for an installation: the one the company fixed,
+ * or the customer's suggestion (which they can change until the company fixes it).
+ */
+function VisitCard({ order }: { order: Order }) {
+  const [editing, setEditing] = useState(false);
+  const [date, setDate] = useState(order.preferredVisit?.date ?? '');
+  const [period, setPeriod] = useState<VisitPeriod | ''>(order.preferredVisit?.period ?? '');
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+  if (!order.installationSelected || order.orderStatus === 'cancelled') return null;
+  const canSuggest = order.visit === null && order.orderStatus === 'processing';
+
+  const save = async () => {
+    if (!date || !period) return;
+    setBusy(true);
+    setFailed(false);
+    try {
+      await suggestVisit(order.id, { date, period });
+      setEditing(false);
+    } catch {
+      setFailed(true);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <section className="tile visit-card" aria-label={t('موعد زيارة الفني')}>
+      <h2>{t('موعد زيارة الفني')}</h2>
+      {order.visit ? (
+        <p className="visit-fixed"><Icon d={PATHS.wrench} size={18} /> <strong>{visitLabel(order.visit)}</strong></p>
+      ) : order.preferredVisit ? (
+        <p className="pmeta">{t('اقترحت: {0}. بانتظار تثبيت الشركة للموعد.', visitLabel(order.preferredVisit))}</p>
+      ) : (
+        <p className="pmeta">{t('لم يُحدَّد موعد بعد. تحدده الشركة وتخبرك به، ويمكنك اقتراح وقت يناسبك.')}</p>
+      )}
+      {canSuggest && !editing && (
+        <button type="button" className="btn-line" style={{ marginTop: 10 }} onClick={() => setEditing(true)}>
+          {order.preferredVisit ? t('تغيير الوقت المقترح') : t('اقترح وقتًا يناسبك')}
+        </button>
+      )}
+      {canSuggest && editing && (
+        <>
+          <VisitPicker date={date} period={period} onChange={(d, p) => { setDate(d); setPeriod(d ? p : ''); }} />
+          {failed && <div className="error" role="alert">{t('تعذر حفظ الوقت المقترح. حاول مرة أخرى.')}</div>}
+          <div className="how-actions" style={{ marginTop: 12 }}>
+            <button type="button" className="btn-solid" disabled={busy || !date || !period} onClick={() => void save()}>{t('إرسال الاقتراح')}</button>
+            <button type="button" className="btn-line" onClick={() => setEditing(false)}>{t('إلغاء')}</button>
+          </div>
+        </>
+      )}
+    </section>
   );
 }
 
@@ -221,6 +309,10 @@ export function OrderDetailsPage() {
 
       {order.orderStatus === 'completed' && <ReviewCard subject={orderReviewSubject(order)} />}
 
+      <CancelRequestCard order={order} />
+
+      <VisitCard order={order} />
+
       <section className="tile">
         <h2>{t('التواصل')}</h2>
         <OpenChatButton order={order} />
@@ -259,7 +351,7 @@ export function OrderDetailsPage() {
         <dl className="specs" style={{ marginTop: 0 }}>
           <div><dt>{t('إجمالي المنتج')}</dt><dd>{formatPrice(order.productSubtotal)}</dd></div>
           {order.installationSelected && <div><dt>{t('رسوم التركيب')}</dt><dd>+{formatPrice(order.installationFee)}</dd></div>}
-          {delivery && <div><dt>{t('رسوم التوصيل')}</dt><dd>{formatPrice(order.deliveryFee)}</dd></div>}
+          {delivery && order.deliveryFee > 0 && <div><dt>{t('رسوم التوصيل')}</dt><dd>{formatPrice(order.deliveryFee)}</dd></div>}
           <div className="total-row"><dt>{t('الإجمالي')}</dt><dd>{formatPrice(order.totalAmount)}</dd></div>
         </dl>
       </section>

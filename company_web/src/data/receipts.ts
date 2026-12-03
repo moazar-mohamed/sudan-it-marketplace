@@ -13,13 +13,13 @@ export type ReceiptState =
  * as bytes in the document). Shown from a temporary in-memory URL that is
  * released when the page is left.
  */
-export function useReceipt(orderId: string): ReceiptState {
+export function useReceipt(orderId: string, collectionName: 'order_receipts' | 'service_receipts' = 'order_receipts', version = ''): ReceiptState {
   const [state, setState] = useState<ReceiptState>({ status: 'loading' });
   useEffect(() => {
     let url: string | null = null;
     let live = true;
     setState({ status: 'loading' });
-    getDoc(doc(db, 'order_receipts', orderId))
+    getDoc(doc(db, collectionName, orderId))
       .then((snap) => {
         if (!live) return;
         const data = snap.data();
@@ -37,6 +37,6 @@ export function useReceipt(orderId: string): ReceiptState {
       live = false;
       if (url) URL.revokeObjectURL(url);
     };
-  }, [orderId]);
+  }, [orderId, collectionName, version]);
   return state;
 }

@@ -43,9 +43,9 @@ export const pushTechChatMessage = (techChatId: string, messageId: string, fetch
   ask({ techChatId, messageId }, fetchImpl);
 
 /**
- * Asks the relay to put this browser's push address in the topic of the
- * person's city announcements (or take it out): phones do it themselves, a
- * browser cannot. Never throws.
+ * Asks the relay to put this browser's push address in the topics of the
+ * person's city announcements and of the platform's broadcasts (or take it
+ * out): phones do it themselves, a browser cannot. Never throws.
  */
 export const followCityTopic = (webToken: string, fetchImpl: typeof fetch = fetch): Promise<boolean> =>
   ask({ webToken }, fetchImpl);

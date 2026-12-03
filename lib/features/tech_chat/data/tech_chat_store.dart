@@ -99,6 +99,8 @@ class TechChatStore {
     required String senderName,
     required String text,
     required bool existing,
+    String? serviceRequestId,
+    String? technicianId,
   }) async {
     final trimmed = text.trim();
     if (trimmed.isEmpty || trimmed.length > TechChatMessage.maxLength) {
@@ -130,6 +132,10 @@ class TechChatStore {
       batch.set(chatRef, {
         'id': orderId,
         'orderId': orderId,
+        if (serviceRequestId != null) ...{
+          'serviceRequestId': serviceRequestId,
+          'technicianId': technicianId,
+        },
         'companyId': companyId,
         'customerId': customerId,
         'productName': productName,

@@ -35,7 +35,7 @@ export default function DonePage() {
         </section>
         <main className="lift" style={{ flex: 1, padding: '0 16px calc(20px + env(safe-area-inset-bottom))', marginTop: -56, display: 'flex', flexDirection: 'column', gap: 12 }}>
           <section className="card" style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 12 }}>
-            {job && (
+            {job && job.kind === 'order' && (
               <div className="row" style={{ gap: 12 }}>
                 <span style={{ flex: 'none', width: 48, height: 48, borderRadius: 14, background: 'rgba(31,163,92,.14)', color: 'var(--action)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                   <Icon name="cash" />

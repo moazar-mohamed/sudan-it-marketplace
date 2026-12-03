@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { collection, doc, limitToLast, onSnapshot, orderBy, query, type DocumentData } from 'firebase/firestore';
 import { dayTime } from '../data/format';
-import type { Order } from '../data/types';
 import { db } from '../firebase';
 import { t } from '../i18n';
 import { JumpToLatest, useChatScroll } from './JumpToLatest';
@@ -32,7 +31,7 @@ const lineOf = (id: string, d: DocumentData): Line => ({
  * settle a complaint, but does not write in it. The messages load only when
  * opened: every message read spends part of the free daily quota.
  */
-export function TechChatView({ order }: { order: Order }) {
+export function TechChatView({ order }: { order: { id: string; technicianName: string; customerName: string } }) {
   const [last, setLast] = useState<{ text: string; at: Date | null; fromTechnician: boolean } | null | undefined>(undefined);
   const [open, setOpen] = useState(false);
   const [lines, setLines] = useState<Line[] | null>(null);

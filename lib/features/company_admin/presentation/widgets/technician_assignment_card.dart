@@ -12,6 +12,7 @@ import '../../../technicians/presentation/technicians_providers.dart';
 import '../company_admin_actions.dart';
 import 'admin_section_card.dart';
 import 'technician_picker_sheet.dart';
+import '../../../orders/presentation/widgets/order_visit.dart';
 
 /// Lets the company admin assign one of their own technicians to this
 /// installation job. The order stays a normal product order; only its
@@ -114,6 +115,7 @@ class _TechnicianAssignmentCardState
               );
             },
           ),
+          CompanyVisitRow(order: order),
         ],
       ],
     );

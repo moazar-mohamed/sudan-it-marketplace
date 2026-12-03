@@ -4,6 +4,7 @@
  * user below is a fake identity inside the emulator, nothing touches the real
  * Firebase project and no accounts or orders are created anywhere.
  */
+import { setNewCompany } from './support/newCompany';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import {
@@ -189,7 +190,7 @@ const as = (uid: string) => env.authenticatedContext(uid, { email_verified: true
 const admin = () => as('admin');
 
 /**
- * Places a correctly priced order (10 + the standard 15000 delivery fee) for
+ * Places a correctly priced order (10, with no delivery fee) for
  * a real product of company c_active the way the app's checkout transaction
  * does: with its receipt and a step of the customer's quota.
  */
@@ -208,7 +209,7 @@ async function placeRealOrder(uid: string, orderId: string) {
   return placeOrder(as(uid), uid, {
     id: orderId, customerId: uid, companyId: 'c_active', companyName: 'C', productId: 'p_real',
     productName: 'Router', quantity: 1, unitPrice: 10, productSubtotal: 10, installationSelected: false,
-    installationFee: 0, deliveryFee: 15000, totalAmount: 15010, deliveryAddress: 'x', contactPhone: '+249911111111',
+    installationFee: 0, deliveryFee: 0, totalAmount: 10, deliveryAddress: 'x', contactPhone: '+249911111111',
     deliveryMethod: 'delivery', customerName: 'N', paymentStatus: 'pending_verification',
     orderStatus: 'processing', stockReserved: false, receiptFileName: 'receipt.jpg', createdAt: serverTimestamp(), updatedAt: serverTimestamp(),
   });
@@ -276,12 +277,12 @@ describe('Companies', () => {
     ...extra,
   });
   it('can add an active, unrated company with only profile fields', async () => {
-    await assertSucceeds(setDoc(doc(admin(), 'companies', 'new1'), newCompany()));
+    await assertSucceeds(setNewCompany(admin(), 'new1', newCompany()));
     // Never its email or bank accounts: everyone reads this document.
-    await assertFails(setDoc(doc(admin(), 'companies', 'new3'), newCompany({ email: 'e@x.test' })));
-    await assertFails(setDoc(doc(admin(), 'companies', 'new4'), newCompany({ paymentAccounts: [] })));
+    await assertFails(setNewCompany(admin(), 'new3', newCompany({ name: 'Third', email: 'e@x.test' })));
+    await assertFails(setNewCompany(admin(), 'new4', newCompany({ name: 'Fourth', paymentAccounts: [] })));
     await assertSucceeds(
-      setDoc(doc(admin(), 'companies', 'new2'), { name: 'Minimal', status: 'active', createdAt: serverTimestamp() }),
+      setNewCompany(admin(), 'new2', { name: 'Minimal', status: 'active', createdAt: serverTimestamp() }),
     );
   });
   it('rejects invalid company additions', async () => {
@@ -297,15 +298,15 @@ describe('Companies', () => {
       { createdAt: new Date() },
     ];
     for (const extra of bad) {
-      await assertFails(setDoc(doc(admin(), 'companies', 'bad'), newCompany(extra)));
+      await assertFails(setNewCompany(admin(), 'bad', newCompany(extra)));
     }
     const { name: _omit, ...withoutName } = newCompany();
     void _omit;
-    await assertFails(setDoc(doc(admin(), 'companies', 'bad'), withoutName));
+    await assertFails(setNewCompany(admin(), 'bad', withoutName));
   });
   it('only an active Platform Admin can add a company', async () => {
     for (const uid of ['cust1', 'ca1', 'tech1', 'admin_off', 'admin_noflag']) {
-      await assertFails(setDoc(doc(as(uid), 'companies', 'nope'), newCompany()));
+      await assertFails(setNewCompany(as(uid), 'nope', newCompany()));
     }
   });
   it('can delete a non-active company but not an active one', async () => {
@@ -323,7 +324,7 @@ describe('Companies', () => {
   it('company admin can still edit own profile but not its status', async () => {
     const db = as('ca1');
     await assertSucceeds(
-      updateDoc(doc(db, 'companies', 'c_active'), { name: 'Renamed', ...profile, updatedAt: serverTimestamp() }),
+      updateDoc(doc(db, 'companies', 'c_active'), { ...profile, updatedAt: serverTimestamp() }),
     );
     await assertFails(updateDoc(doc(db, 'companies', 'c_active'), { status: 'inactive', updatedAt: serverTimestamp() }));
   });
@@ -422,12 +423,12 @@ describe('Company lifecycle: hide, restore, delete', () => {
 
 describe('Orders with a deactivated company', () => {
   // Every order is for a real product of the ordered company, priced from it
-  // (10 + the standard 15000 delivery fee), placed with its receipt.
+  // (10, with no delivery fee), placed with its receipt.
   const productOf = (companyId: string) => `px_${companyId}`;
   const order = (companyId: string) => ({
     id: 'o_new', customerId: 'cust1', companyId, companyName: 'C', productId: productOf(companyId),
     productName: 'Thing', quantity: 1, unitPrice: 10, productSubtotal: 10, installationSelected: false,
-    installationFee: 0, deliveryFee: 15000, totalAmount: 15010, deliveryAddress: 'x', contactPhone: '+249911111111',
+    installationFee: 0, deliveryFee: 0, totalAmount: 10, deliveryAddress: 'x', contactPhone: '+249911111111',
     deliveryMethod: 'delivery', customerName: 'N', paymentStatus: 'pending_verification',
     orderStatus: 'processing', stockReserved: false, receiptFileName: 'receipt.jpg', createdAt: serverTimestamp(), updatedAt: serverTimestamp(),
   });

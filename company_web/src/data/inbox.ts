@@ -103,7 +103,9 @@ export function describeNotice(n: Notice): NoticeView {
     case 'new_review': return { title: t('تقييم جديد'), body: t('قيّم عميل «{0}».', name), to: '/reviews' };
     case 'new_service_request': return { title: t('طلب خدمة جديد'), body: t('طلب عميل الخدمة «{0}».', name), to: '/services' };
     case 'service_request_cancelled': return { title: t('أُلغي طلب خدمة'), body: t('ألغى عميل طلبه للخدمة «{0}».', name), to: '/services' };
-    case 'job_completed': return { title: t('اكتملت مهمة تركيب'), body: t('أنهى الفني تركيب «{0}».', name), to: order };
+    case 'job_completed':
+      if (n.serviceRequestId) return { title: t('اكتملت خدمة'), body: t('أنهى الفني الخدمة «{0}».', name), to: '/services' };
+      return { title: t('اكتملت مهمة تركيب'), body: t('أنهى الفني تركيب «{0}».', name), to: order };
     case 'order_cancelled_by_admin_company': return { title: t('ألغت المنصة طلبًا'), body: t('ألغت المنصة الطلب الخاص بـ«{0}».', name), to: order };
     case 'product_hidden': return { title: t('أُخفي منتج'), body: t('أُخفي «{0}» عن العملاء. افتحه لمعرفة السبب.', name), to: n.productId ? `/products/${n.productId}` : '/products' };
     case 'product_shown': return { title: t('عاد المنتج ظاهرًا'), body: t('«{0}» ظاهر للعملاء من جديد.', name), to: n.productId ? `/products/${n.productId}` : '/products' };
@@ -170,7 +172,8 @@ export const isUnreadChat = (c: Chat): boolean =>
   (c.companyLastReadAt === null || c.lastMessageAt.getTime() > c.companyLastReadAt.getTime());
 
 /** What the conversation is about, for its row. */
-export const chatSubject = (c: Chat): string => c.serviceName || c.productName || t('محادثة');
+/** What the chat is about; empty for a customer's general chat with the company. */
+export const chatSubject = (c: Chat): string => c.serviceName || c.productName;
 
 export async function markChatRead(chatId: string): Promise<void> {
   try {

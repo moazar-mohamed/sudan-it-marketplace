@@ -8,6 +8,7 @@ export const PATHS = {
   moon: 'M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z',
   auto: 'M3 4h18v12H3z M8 20h8 M12 16v4',
   arrow: 'M19 12H5 M11 6l-6 6 6 6',
+  chevron: 'M15 6l-6 6 6 6',
   box: 'M21 8 12 3 3 8v8l9 5 9-5z M3 8l9 5 9-5 M12 13v8',
   chat: 'M21 12a8 8 0 0 1-12 7l-5 1 1-5a8 8 0 1 1 16-3z',
   wrench:
@@ -23,12 +24,13 @@ export const PATHS = {
   flag: 'M5 21V4 M5 4h12l-2 4 2 4H5',
   compare: 'M12 3v17 M7 20h10 M5 7h14 M5 7l-2.5 6a3 3 0 0 0 5 0z M19 7l-2.5 6a3 3 0 0 0 5 0z',
   download: 'M12 3v12 M7 10l5 5 5-5 M5 21h14',
+  photo: 'M3 5h18v14H3z M3 16l5-5 4 4 3-3 6 6 M15.5 10a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3z',
   share: 'M18 8a3 3 0 1 0 0-6 3 3 0 0 0 0 6z M6 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z M18 22a3 3 0 1 0 0-6 3 3 0 0 0 0 6z M8.6 13.5l6.8 4 M15.4 6.5l-6.8 4',
 } as const;
 
 export function Icon({ d, size = 22 }: { d: string; size?: number }) {
   return (
-    <svg className={`ico${d === PATHS.arrow && language === 'en' ? ' flip' : ''}`} style={{ width: size, height: size }} viewBox="0 0 24 24" aria-hidden="true">
+    <svg className={`ico${(d === PATHS.arrow || d === PATHS.chevron) && language === 'en' ? ' flip' : ''}`} style={{ width: size, height: size }} viewBox="0 0 24 24" aria-hidden="true">
       <path d={d} />
     </svg>
   );

@@ -1,26 +1,22 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/theme/app_colors.dart';
-import '../../../core/theme/app_dimensions.dart';
 import '../../../core/theme/app_text_styles.dart';
-import '../../../core/utils/phone_number.dart';
 import '../../../core/widgets/app_widgets.dart';
 import '../../companies/domain/entities/payment_account.dart';
 import '../../cities/presentation/city_providers.dart';
 import '../../companies/presentation/companies_providers.dart';
-import '../../../core/services/receipt_image_compressor.dart';
-import '../../../core/widgets/image_picker_strings.dart';
 import '../domain/entities/checkout_order_draft.dart';
 import '../domain/entities/order_receipt.dart';
 import '../../customer_dashboard/presentation/site/site_detail_parts.dart';
 import '../../customer_dashboard/presentation/site/site_look.dart';
 import '../../customer_dashboard/presentation/site/site_orders.dart';
-import 'receipt_picker.dart';
 import 'order_pending_verification_screen.dart';
 import 'orders_controller.dart';
 import '../../../core/localization/l10n_extension.dart';
+import 'widgets/order_visit.dart';
+import 'widgets/payment_parts.dart';
 
 class ManualPaymentScreen extends ConsumerStatefulWidget {
   const ManualPaymentScreen({super.key, required this.draft});
@@ -43,70 +39,23 @@ class _ManualPaymentScreenState extends ConsumerState<ManualPaymentScreen> {
 
   String _formatSize(int bytes) => '${(bytes / 1024).round()} KB';
 
-  void _copyToClipboard(String text, String label) {
-    Clipboard.setData(ClipboardData(text: text));
-    showAppSnackBar(
-      context,
-      context.l10n.paymentCopied(label),
-      tone: AppTone.success,
-    );
-  }
-
   /// Lets the customer choose the receipt image (gallery or camera), then
   /// shrinks it to a small JPEG. Nothing is stored until the order is placed.
   Future<void> _onPickReceipt() async {
     if (_preparing || _isSubmitting) return;
-    final source = await showModalBottomSheet<ReceiptSource>(
-      context: context,
-      showDragHandle: true,
-      builder: (_) => const _ReceiptSourceSheet(),
+    final image = await pickReceiptImage(
+      context,
+      ref,
+      onPreparing: (value) {
+        if (mounted) setState(() => _preparing = value);
+      },
     );
-    if (source == null || !mounted) return;
-
-    setState(() => _preparing = true);
-    try {
-      final file = await ref.read(receiptPickerProvider)(source);
-      if (file == null || !mounted) return; // the picker was dismissed
-      final image = await ref
-          .read(receiptCompressorProvider)
-          .compress(file.bytes, fileName: file.name);
-      if (!mounted) return;
-      setState(() {
-        _receipt = image;
-        _receiptMissing = false;
-      });
-    } on ReceiptPickException catch (error) {
-      if (mounted) _showReceiptError(_pickMessage(error.failure));
-    } on ReceiptCompressionException catch (error) {
-      if (mounted) {
-        final l10n = context.l10n;
-        _showReceiptError(
-          error.error == ReceiptCompressionError.tooLarge
-              ? l10n.receiptTooLarge
-              : l10n.receiptUnreadable,
-        );
-      }
-    } catch (_) {
-      if (mounted) _showReceiptError(ImagePickerStrings.of(context).pickFailed);
-    } finally {
-      if (mounted) setState(() => _preparing = false);
-    }
+    if (image == null || !mounted) return;
+    setState(() {
+      _receipt = image;
+      _receiptMissing = false;
+    });
   }
-
-  String _pickMessage(ReceiptPickFailure failure) {
-    final strings = ImagePickerStrings.of(context);
-    return switch (failure) {
-      ReceiptPickFailure.cameraDenied => strings.cameraDenied,
-      ReceiptPickFailure.galleryDenied => strings.galleryDenied,
-      ReceiptPickFailure.cameraUnavailable => strings.cameraUnavailable,
-      ReceiptPickFailure.unsupported => strings.unsupportedFile,
-      ReceiptPickFailure.tooLarge => context.l10n.receiptTooLarge,
-      ReceiptPickFailure.failed => strings.pickFailed,
-    };
-  }
-
-  void _showReceiptError(String message) =>
-      showAppSnackBar(context, message, tone: AppTone.error);
 
   void _onRemoveReceipt() {
     setState(() => _receipt = null);
@@ -152,6 +101,12 @@ class _ManualPaymentScreenState extends ConsumerState<ManualPaymentScreen> {
             deliveryLongitude: widget.draft.deliveryLongitude,
           );
 
+      if (order != null && widget.draft.preferredVisit != null) {
+        // Its own write: the order's own rules are near their limit.
+        await ref
+            .read(orderVisitActionsProvider)
+            .suggest(order, widget.draft.preferredVisit!);
+      }
       if (!mounted) return;
       if (order != null) {
         // The next order starts from the customer's own city again.
@@ -268,13 +223,7 @@ class _ManualPaymentScreenState extends ConsumerState<ManualPaymentScreen> {
         error(l10n.paymentNoAccountsForCompany)
       else
         for (final account in paymentAccounts)
-          _buildAccountCard(
-            context: context,
-            bankName: account.bankName,
-            accountName: account.accountName,
-            accountNumber: account.accountNumber,
-            phoneNumber: account.phoneNumber,
-          ),
+          PaymentAccountCard(account: account),
 
       // 4. Upload the receipt.
       SiteTile(
@@ -475,106 +424,6 @@ class _ManualPaymentScreenState extends ConsumerState<ManualPaymentScreen> {
           ],
         ),
       ],
-    );
-  }
-
-  Widget _buildAccountCard({
-    required BuildContext context,
-    required String bankName,
-    required String accountName,
-    required String accountNumber,
-    required String phoneNumber,
-  }) {
-    final l10n = context.l10n;
-    return SiteTile(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            bankName,
-            style: AppTextStyles.bodyStrong.copyWith(
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-          const SizedBox(height: 6),
-          if (accountName.isNotEmpty)
-            KeyValueRow(label: l10n.paymentAccountName, value: accountName),
-          _copyableRow(
-            context,
-            label: l10n.paymentAccountMban,
-            value: accountNumber,
-            copiedLabel: l10n.paymentAccountNumberLabel,
-          ),
-          if (phoneNumber.isNotEmpty)
-            _copyableRow(
-              context,
-              label: l10n.paymentPhoneIdentifier,
-              value: phoneNumber,
-              display: displayPhone(phoneNumber),
-              copiedLabel: l10n.paymentPhoneNumberLabel,
-            ),
-        ],
-      ),
-    );
-  }
-
-  /// Account number or phone with a 48 px copy button at the end.
-  Widget _copyableRow(
-    BuildContext context, {
-    required String label,
-    required String value,
-    required String copiedLabel,
-    String? display,
-  }) {
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.center,
-      children: [
-        Expanded(
-          child: KeyValueRow(
-            label: label,
-            value: display ?? value,
-            // Numbers stay left-to-right inside an RTL screen.
-            valueTextDirection: TextDirection.ltr,
-          ),
-        ),
-        IconButton(
-          tooltip: context.l10n.commonCopy,
-          onPressed: () => _copyToClipboard(value, copiedLabel),
-          icon: Icon(
-            Icons.copy_rounded,
-            size: AppSize.iconMd,
-            color: context.colors.iconBrand,
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-/// "Choose from device" / "Take a photo" for the receipt.
-class _ReceiptSourceSheet extends StatelessWidget {
-  const _ReceiptSourceSheet();
-
-  @override
-  Widget build(BuildContext context) {
-    final strings = ImagePickerStrings.of(context);
-    return SafeArea(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          ListTile(
-            leading: const Icon(Icons.photo_library_outlined),
-            title: Text(strings.chooseFromDevice),
-            onTap: () => Navigator.of(context).pop(ReceiptSource.gallery),
-          ),
-          ListTile(
-            leading: const Icon(Icons.photo_camera_outlined),
-            title: Text(strings.takePhoto),
-            onTap: () => Navigator.of(context).pop(ReceiptSource.camera),
-          ),
-          const SizedBox(height: AppSpacing.s8),
-        ],
-      ),
     );
   }
 }

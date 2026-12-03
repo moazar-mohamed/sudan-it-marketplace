@@ -40,6 +40,7 @@ export const NAV_GROUPS: { key: TranslationKey; items: NavItem[] }[] = [
     key: 'nav.group.system',
     items: [
       { to: '/cities', key: 'nav.cities', icon: 'globe' },
+      { to: '/broadcast', key: 'nav.broadcast', icon: 'bell' },
       { to: '/terms', key: 'nav.terms', icon: 'info' },
       { to: '/analytics', key: 'nav.analytics', icon: 'analytics' },
       { to: '/activity', key: 'nav.activity', icon: 'activity' },

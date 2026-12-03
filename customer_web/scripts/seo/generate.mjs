@@ -17,6 +17,7 @@ import { createRequire } from 'node:module';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { renderSite } from './site.mjs';
+import { shareCards } from './share.mjs';
 
 const PROJECT = 'sudan-it-marketplace';
 const here = dirname(fileURLToPath(import.meta.url));
@@ -34,6 +35,9 @@ const FIELDS = {
   products: ['companyId', 'companyName', 'categoryId', 'name', 'brand', 'description', 'imageUrl', 'imageUrls', 'price', 'currency', 'offerPrice', 'offerEndsAt', 'stockCount', 'inStock', 'status', 'hidden', 'specifications', 'specificationsOrder', 'isDeliveryAvailable', 'isInstallationAvailable', 'createdAt'],
   companies: ['name', 'logoUrl', 'description', 'status', 'serviceCityIds'],
   categories: ['name', 'nameAr', 'nameEn', 'description', 'parentId', 'sortOrder', 'isActive', 'deletionPending'],
+  // For the share cards of service links (share.mjs).
+  services: ['name', 'description', 'isActive'],
+  company_services: ['companyId', 'serviceId', 'isActive', 'price', 'offerPrice', 'offerEndsAt'],
 };
 
 // ── Firestore REST values → plain JS ─────────────────────────────────────────
@@ -135,5 +139,8 @@ for (const [path, text] of files) {
   mkdirSync(dirname(target), { recursive: true });
   writeFileSync(target, text, 'utf8');
 }
-console.log(`${files.size} files written to ${PUBLIC}`);
+// The share cards of product, company and service links (see share-pages.mjs).
+const cards = shareCards(data);
+writeFileSync(join(PUBLIC, 'catalog', 'share.json'), JSON.stringify({ siteUrl, cards }), 'utf8');
+console.log(`${files.size} files written to ${PUBLIC}, and ${cards.length} share cards`);
 console.log(`products: ${counts.products}, companies: ${counts.companies}, categories: ${counts.categories}, address: ${siteUrl}`);

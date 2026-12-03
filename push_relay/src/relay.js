@@ -9,6 +9,7 @@
 
 import { createFirestore, createTokenSource } from './google.js';
 import {
+  broadcastText,
   chatMessageText,
   customerTechChatMessageText,
   cityAnnouncementText,
@@ -17,10 +18,21 @@ import {
   cityTopic,
   languageOf,
   orderNotificationText,
+  platformTopic,
   pushCategoryOf,
   usdRateReminderText,
   wantsPush,
 } from './texts.js';
+
+/** Who a broadcast goes to, as Platform Admin chose it. */
+const BROADCAST_ROLES = {
+  all: ['customer', 'company_admin'],
+  customers: ['customer'],
+  companies: ['company_admin'],
+};
+
+/** A broadcast's link: a page of the platform's own sites only (as firestore.rules). */
+const BROADCAST_LINK = /^https:\/\/((company|tech)\.)?sictm\.net(\/[^ ]*)?$/;
 
 /** How long after it was written something may still be pushed. */
 const MAX_AGE_MS = 10 * 60 * 1000;
@@ -253,29 +265,48 @@ export function createRelay(env, { fetch = globalThis.fetch, now = Date.now, log
     return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('');
   }
 
+  /** The topics a person's devices follow: their city's announcements and the platform's broadcasts. */
+  function topicsOf(user) {
+    const language = languageOf(user);
+    const cityId = typeof user.cityId === 'string' && /^[a-z0-9_]{1,60}$/.test(user.cityId) ? user.cityId : '';
+    const topics = [];
+    if (user.role === 'customer' && cityId && wantsPush(user, 'cityAnnouncements')) topics.push(cityTopic(cityId, language));
+    const platform = platformTopic(user.role, language);
+    if (platform && wantsPush(user, 'announcements')) topics.push(platform);
+    return topics;
+  }
+
   /**
-   * A browser asks to follow its person's city announcements (2026-11-18):
-   * the phones subscribe themselves to `city_{id}_{lang}`, a browser cannot,
-   * so the relay does it for the browser's push address. The address must be
-   * one of the caller's own (users/{uid}.fcmTokens). It follows the person's
-   * city, language and "city announcements" switch; the topic it was put in
-   * last is kept in push_topics/{hash}, so a change of city moves it.
+   * A browser asks to follow its person's topics (2026-11-18, broadcasts
+   * 2026-11-27): the phones subscribe themselves, a browser cannot, so the
+   * relay does it for the browser's push address. The address must be one of
+   * the caller's own (users/{uid}.fcmTokens). The topics follow the person's
+   * role, city, language and switches; the ones it was put in last are kept in
+   * push_topics/{hash} (an older entry holds a single `topic`), so a change
+   * moves it.
    */
   async function syncWebTopic(uid, webToken) {
     const user = await db.get(`users/${uid}`);
     if (!user) return reply(404, { error: 'not_found' });
     const tokens = Array.isArray(user.fcmTokens) ? user.fcmTokens : [];
     if (!tokens.includes(webToken)) return reply(403, { error: 'not_your_token' });
-    const cityId = typeof user.cityId === 'string' && /^[a-z0-9_]{1,60}$/.test(user.cityId) ? user.cityId : '';
-    const wanted =
-      user.role === 'customer' && cityId && wantsPush(user, 'cityAnnouncements') ? cityTopic(cityId, languageOf(user)) : null;
+    const wanted = topicsOf(user);
     const path = `push_topics/${await tokenKey(webToken)}`;
-    const before = (await db.get(path))?.topic ?? null;
-    if (before === wanted) return reply(200, { topic: wanted, changed: false });
-    if (before) await topicMembership('batchRemove', before, webToken);
-    if (wanted && !(await topicMembership('batchAdd', wanted, webToken))) return reply(502, { error: 'upstream' });
-    await db.merge(path, { topic: wanted ?? '', uid, at: new Date(now()) });
-    return reply(200, { topic: wanted, changed: true });
+    const saved = await db.get(path);
+    const before = Array.isArray(saved?.topics)
+      ? saved.topics.filter((t) => typeof t === 'string' && t)
+      : saved?.topic
+        ? [saved.topic]
+        : [];
+    const leave = before.filter((t) => !wanted.includes(t));
+    const join = wanted.filter((t) => !before.includes(t));
+    if (leave.length === 0 && join.length === 0) return reply(200, { topics: wanted, changed: false });
+    for (const topic of leave) await topicMembership('batchRemove', topic, webToken);
+    for (const topic of join) {
+      if (!(await topicMembership('batchAdd', topic, webToken))) return reply(502, { error: 'upstream' });
+    }
+    await db.merge(path, { topics: wanted, topic: '', uid, at: new Date(now()) });
+    return reply(200, { topics: wanted, changed: true });
   }
 
   function isFresh(createdAt) {
@@ -360,6 +391,45 @@ export function createRelay(env, { fetch = globalThis.fetch, now = Date.now, log
     }
     const result = { sent, failed };
     await db.merge(logPath, result);
+    return reply(200, result);
+  }
+
+  /**
+   * Platform Admin's broadcast: one message per topic (the customers' or the
+   * companies' apps and browsers, in each language). Only for the active
+   * Platform Admin who wrote it, while it is fresh, and once. The words are
+   * Platform Admin's own (only they may write one); what happened is written
+   * back on the broadcast for the panel's history.
+   */
+  async function pushBroadcast(uid, broadcastId) {
+    const broadcast = await db.get(`platform_broadcasts/${broadcastId}`);
+    if (!broadcast) return reply(404, { error: 'not_found' });
+    if (broadcast.senderId !== uid) return reply(403, { error: 'not_sender' });
+    const sender = await db.get(`users/${uid}`);
+    if (sender?.role !== 'platform_admin' || sender?.isActive !== true) return reply(403, { error: 'not_admin' });
+    if (!isFresh(broadcast.createdAt)) return reply(409, { error: 'too_old' });
+    const roles = BROADCAST_ROLES[broadcast.audience];
+    if (!roles || !broadcastText(broadcast, 'ar')) return reply(422, { error: 'bad_broadcast' });
+    const logPath = `push_log/b_${broadcastId}`;
+    if (!(await db.createOnce(logPath, { kind: 'broadcast', by: uid, at: new Date(now()) }))) {
+      return reply(200, { skipped: 'already_sent' });
+    }
+    const link = typeof broadcast.linkUrl === 'string' && BROADCAST_LINK.test(broadcast.linkUrl) ? broadcast.linkUrl : '';
+    let sent = 0;
+    let failed = 0;
+    for (const role of roles) {
+      for (const language of ['ar', 'en']) {
+        const ok = await sendToTopic(platformTopic(role, language), {
+          ...broadcastText(broadcast, language),
+          data: { type: 'platform_broadcast', broadcastId, ...(link ? { link } : {}) },
+        });
+        if (ok) sent++;
+        else failed++;
+      }
+    }
+    const result = { sent, failed };
+    await db.merge(logPath, result);
+    await db.merge(`platform_broadcasts/${broadcastId}`, { sentAt: new Date(now()), sent, failed });
     return reply(200, result);
   }
 
@@ -460,8 +530,10 @@ export function createRelay(env, { fetch = globalThis.fetch, now = Date.now, log
       recipients = chat.customerId ? await usersByIds([chat.customerId]) : [];
     } else {
       const order = await db.get(`orders/${orderId}`);
-      recipients = order?.technicianId
-        ? await recipientsOf({ recipientType: 'technician', recipientId: order.technicianId })
+      // A service request's conversation belongs to one technician, named on it.
+      const technicianId = order?.technicianId || (chat.serviceRequestId ? chat.technicianId : '');
+      recipients = technicianId
+        ? await recipientsOf({ recipientType: 'technician', recipientId: technicianId })
         : [];
     }
     recipients = recipients.filter((r) => wantsPush(r, 'chat'));
@@ -546,9 +618,10 @@ export function createRelay(env, { fetch = globalThis.fetch, now = Date.now, log
     const wantsCity = isId(body?.cityAnnouncementId);
     const wantsJobChat = isId(body?.jobChatId) && isId(body?.messageId);
     const wantsTechChat = isId(body?.techChatId) && isId(body?.messageId);
+    const wantsBroadcast = isId(body?.broadcastId);
     // A browser's FCM token: letters, digits, ':', '-' and '_' (about 160 long).
     const wantsTopics = typeof body?.webToken === 'string' && /^[A-Za-z0-9:_-]{20,400}$/.test(body.webToken);
-    if ([wantsNotification, wantsChat, wantsCity, wantsJobChat, wantsTechChat, wantsTopics].filter(Boolean).length !== 1) {
+    if ([wantsNotification, wantsChat, wantsCity, wantsJobChat, wantsTechChat, wantsTopics, wantsBroadcast].filter(Boolean).length !== 1) {
       return reply(400, { error: 'bad_request' });
     }
 
@@ -557,6 +630,7 @@ export function createRelay(env, { fetch = globalThis.fetch, now = Date.now, log
       if (!uid) return reply(401, { error: 'unauthenticated' });
       if (wantsTopics) return await syncWebTopic(uid, body.webToken);
       if (wantsCity) return await pushCityAnnouncement(uid, body.cityAnnouncementId);
+      if (wantsBroadcast) return await pushBroadcast(uid, body.broadcastId);
       if (wantsJobChat) return await pushJobChatMessage(uid, body.jobChatId, body.messageId);
       if (wantsTechChat) return await pushCustomerTechChatMessage(uid, body.techChatId, body.messageId);
       return wantsNotification

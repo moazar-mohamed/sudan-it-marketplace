@@ -60,8 +60,8 @@ import {
 let env: RulesTestEnvironment;
 
 const HOUR = 60 * 60 * 1000;
-/** Keep in step with CheckoutScreen._standardDeliveryFee and firestore.rules. */
-const DELIVERY_FEE = 15000;
+/** The platform adds no delivery charge since 2026-11-26. */
+const DELIVERY_FEE = 0;
 const NAMES: Record<string, string> = { c1: 'Alpha Tech', c2: 'Beta Net' };
 /** Product id -> [company, stock]. */
 const PRODUCTS: Record<string, [string, number]> = {

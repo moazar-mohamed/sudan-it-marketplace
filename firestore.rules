@@ -1,3 +1,4 @@
+// Made from firestore.source.rules by scripts/build-rules.mjs: edit that file.
 rules_version = '2';
 
 service cloud.firestore {
@@ -35,7 +36,6 @@ service cloud.firestore {
         && request.resource.data.createdAt is timestamp
         && request.resource.data.createdAt == request.time
         && hasValidTermsFields(request.resource.data)
-        // An account Platform Admin deleted does not make a new profile.
         && !exists(/databases/$(database)/documents/deleted_accounts/$(request.auth.uid));
     }
 
@@ -67,34 +67,21 @@ service cloud.firestore {
       return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
     }
 
-    // The customer's own name as their account holds it, or no name at all
-    // (the app sends an empty one when it could not load the profile). Never a
-    // name of the sender's choosing, such as someone else's or the platform's:
-    // the company reads it in its lists and conversations.
     function isOwnCustomerName(name) {
       let fullName = signedInUser().get('fullName', '');
       return name == '' || name == fullName || name == fullName.trim();
     }
 
-    // A catalogue service's name, as Platform Admin wrote it.
     function catalogServiceName(serviceId) {
       return get(/databases/$(database)/documents/services/$(serviceId)).data.get('name', '');
     }
 
-    // Platform Admin privilege needs BOTH the role and an active account. A
-    // deactivated platform admin (or one whose profile has no isActive flag)
-    // loses every permission that is granted through this function.
     function isPlatformAdmin() {
       return signedInUserExists()
         && signedInUser().get('role', '') == 'platform_admin'
         && signedInUser().get('isActive', false) == true;
     }
 
-    // Platform Admin may read customer profiles and change exactly these
-    // fields on one: isActive (deactivate / reactivate, never a delete) and
-    // the ordinary profile fields fullName and phone. id, email, role,
-    // companyId, createdAt and any other key stay untouchable, and the
-    // profile fields must carry a server timestamp in updatedAt.
     function isPlatformAdminCustomerUpdate() {
       let data = request.resource.data;
       let changed = data.diff(resource.data).affectedKeys();
@@ -115,14 +102,6 @@ service cloud.firestore {
         && (!changed.hasAny(['updatedAt']) || data.updatedAt == request.time);
     }
 
-    // Platform Admin turns a customer account into the admin of a company, in
-    // the same batch that creates that company (and its registration
-    // document). The person keeps the same login and password; only their
-    // role and the link to the new company change. The company must be brand
-    // new in this batch, active, and carry the account's own email, so a
-    // customer can never be attached to an existing company or to a company
-    // that belongs to someone else. Nothing else on the profile may move,
-    // except that the account comes out active.
     function isPlatformAdminCustomerToCompanyAdmin(uid) {
       let data = request.resource.data;
       let changed = data.diff(resource.data).affectedKeys();
@@ -135,8 +114,6 @@ service cloud.firestore {
         && changed.hasOnly(['role', 'companyId', 'isActive', 'updatedAt'])
         && changed.hasAll(['role', 'companyId'])
         && data.role == 'company_admin'
-        // A deactivated customer can be converted; the account comes out
-        // active, since a company admin that is switched off can write nothing.
         && data.get('isActive', true) == true
         && data.companyId is string
         && data.companyId.size() > 0
@@ -146,15 +123,11 @@ service cloud.firestore {
         && existsAfter(/databases/$(database)/documents/companies/$(data.companyId))
         && getAfter(/databases/$(database)/documents/companies/$(data.companyId))
           .data.get('status', '') == 'active'
-        // The company's email is kept apart from its public document.
         && getAfter(/databases/$(database)/documents/company_private/$(data.companyId))
           .data.get('email', '').lower() == email.lower()
         && existsAfter(/databases/$(database)/documents/company_documents/$(data.companyId));
     }
 
-    // Platform Admin deletes a customer's profile, in the batch that records
-    // the deletion (deleted_accounts/{uid}, created there and not before).
-    // Never an admin's own, never any other kind of account.
     function isPlatformAdminCustomerDelete(uid) {
       return isPlatformAdmin()
         && uid != request.auth.uid
@@ -163,17 +136,28 @@ service cloud.firestore {
         && existsAfter(/databases/$(database)/documents/deleted_accounts/$(uid));
     }
 
-    // True when the company no longer exists once this write (or batch) has
-    // been applied: it is deleted in the same batch, or was deleted before.
-    // Every Platform Admin delete of company-owned data is tied to this, so a
-    // live company's data can never be removed on its own.
+    function isOwnCustomerDelete(uid) {
+      return isOwner(uid)
+        && resource.data.get('role', '') == 'customer'
+        && !exists(/databases/$(database)/documents/deleted_accounts/$(uid))
+        && existsAfter(/databases/$(database)/documents/deleted_accounts/$(uid));
+    }
+
+    function accountWipeIsDue(uid) {
+      return isPlatformAdmin()
+        && uid is string
+        && uid.size() > 0
+        && exists(/databases/$(database)/documents/deleted_accounts/$(uid))
+        && request.time >= get(/databases/$(database)/documents/deleted_accounts/$(uid)).data.deletedAt
+          + duration.value(90, 'd');
+    }
+
     function companyIsGoneAfter(companyId) {
       return companyId is string
         && companyId.size() > 0
         && !existsAfter(/databases/$(database)/documents/companies/$(companyId));
     }
 
-    // A company_admin / technician profile whose company document does not exist.
     function isOrphanedStaffProfile() {
       let companyId = resource.data.get('companyId', '');
       return resource.data.get('role', '') in ['company_admin', 'technician']
@@ -182,17 +166,6 @@ service cloud.firestore {
         && !exists(/databases/$(database)/documents/companies/$(companyId));
     }
 
-    // Platform Admin may create a company_admin profile ONLY in the same batch
-    // that creates its company. The profile's companyId must be the id of that
-    // brand-new company document, so a hand-typed or differently-cased id can
-    // never be linked, and an existing company can never gain an admin this
-    // way. The account starts with mustChangePassword: true, and its email is
-    // the company's login email. No password is stored anywhere in Firestore:
-    // it lives only in Firebase Authentication.
-    // Platform Admin may add another Platform Admin: a brand-new profile (the
-    // account itself is made in Firebase Authentication) with exactly these
-    // fields, active from the start. Nothing but a platform_admin profile can
-    // be made this way, and no password is stored in Firestore.
     function isPlatformAdminAdminCreate(uid) {
       let data = request.resource.data;
       return isPlatformAdmin()
@@ -212,9 +185,6 @@ service cloud.firestore {
         && data.createdAt == request.time;
     }
 
-    // Platform Admin may switch ANOTHER Platform Admin off or on: only isActive
-    // changes (never your own, so you cannot lock yourself out, and never a
-    // delete).
     function isPlatformAdminAdminUpdate(uid) {
       let data = request.resource.data;
       return isPlatformAdmin()
@@ -225,9 +195,6 @@ service cloud.firestore {
         && data.isActive is bool;
     }
 
-    // Platform Admin moves ANOTHER Platform Admin to the trash (switched off,
-    // with the time and whether they were active) and brings one back. Nothing
-    // is deleted by either; only these markers and the access flag change.
     function isPlatformAdminAdminTrashUpdate(uid) {
       let before = resource.data;
       let after = request.resource.data;
@@ -247,11 +214,6 @@ service cloud.firestore {
             && after.isActive == before.get('activeBeforeTrash', false)));
     }
 
-    // Platform Admin deletes a Platform Admin's profile: their own (the panel
-    // then deletes the login too), or another's that is already in the trash.
-    // Always in the batch that records it in deleted_accounts. The rules cannot
-    // count admins, so the panel keeps the last active admin from deleting
-    // themselves.
     function isPlatformAdminAdminDelete(uid) {
       return isPlatformAdmin()
         && resource.data.get('role', '') == 'platform_admin'
@@ -260,9 +222,6 @@ service cloud.firestore {
         && existsAfter(/databases/$(database)/documents/deleted_accounts/$(uid));
     }
 
-    // A Platform Admin whose sign-in email was changed (through the confirmation
-    // link) brings the email in their profile in line with it: that field only,
-    // and only to the very address they are signed in with.
     function isOwnAdminEmailSync() {
       let data = request.resource.data;
       return resource.data.get('role', '') == 'platform_admin'
@@ -313,11 +272,6 @@ service cloud.firestore {
           .data.get('email', '').lower() == data.email;
     }
 
-    // A company admin may create the users/{uid} profile of a technician of
-    // THEIR OWN company, only in the same batch that creates that technician's
-    // technicians/{uid} record. The account starts with mustChangePassword:
-    // true, so the technician must choose their own password at first login
-    // (the password itself lives only in Firebase Authentication).
     function isCompanyAdminTechnicianCreate(uid) {
       let data = request.resource.data;
       let record = /databases/$(database)/documents/technicians/$(uid);
@@ -363,10 +317,6 @@ service cloud.firestore {
         && getAfter(record).data.get('email', '') == data.email;
     }
 
-    // The one edit a company admin or technician may make to the flag:
-    // clearing it after choosing their own password. It can only go from true to false, and
-    // nothing else in the profile may change with it. (Rules cannot see the
-    // password, so this is the app's first-login gate, not a proof.)
     function isPasswordChangeCompletion() {
       let data = request.resource.data;
       return resource.data.role in ['company_admin', 'technician']
@@ -377,24 +327,12 @@ service cloud.firestore {
         && data.get('updatedAt', null) == request.time;
     }
 
-    // The one profile edit open to every signed-in user (customer, company
-    // admin, technician, platform admin): choosing their own app language.
-    // Only `language` may change, and only to a supported value; no other
-    // field can ride along with it.
     function isOwnLanguageUpdate() {
       return request.resource.data.diff(resource.data).affectedKeys()
           .hasOnly(['language'])
         && request.resource.data.language in ['en', 'ar'];
     }
 
-    // The terms and conditions (platform_settings/terms) Platform Admin
-    // publishes: a version number, the text in Arabic and in English. A person
-    // accepts a version by writing termsVersion (the published number) and
-    // termsAcceptedAt (the server time) on their own profile, when they sign up
-    // or later when a version they have not accepted is published. The two
-    // travel together, and only the version that is published counts. Nothing
-    // here requires acceptance: the sign-up and the sign-in page of the site
-    // ask for it.
     function termsPath() {
       return /databases/$(database)/documents/platform_settings/terms;
     }
@@ -414,10 +352,6 @@ service cloud.firestore {
         && request.resource.data.keys().hasAll(['termsVersion', 'termsAcceptedAt']);
     }
 
-    // The cities customers and companies can choose. Platform Admin keeps the
-    // list in platform_settings/cities (ids of every city ever added, which are
-    // never removed: a city is hidden, not deleted); until it has saved one,
-    // the list the app ships with is the list.
     function citiesPath() {
       return /databases/$(database)/documents/platform_settings/cities;
     }
@@ -457,8 +391,6 @@ service cloud.firestore {
         ];
     }
 
-    // A customer chooses the city they shop in. Only `cityId` may change, and
-    // only to a city of the list; no other field can ride along with it.
     function isOwnCityUpdate() {
       return resource.data.get('role', '') == 'customer'
         && request.resource.data.diff(resource.data).affectedKeys()
@@ -467,25 +399,12 @@ service cloud.firestore {
         && request.resource.data.cityId in validCityIds();
     }
 
-    // The cities a company serves: a short list of ids from the city list.
-    // Empty (or absent, for companies that predate the setting) means every
-    // city.
     function isValidServiceCityIds(ids) {
       return ids is list
         && ids.size() <= 40
         && ids.hasOnly(validCityIds());
     }
 
-    // A company takes orders and service requests from a customer when it
-    // serves all cities, or the customer's city is one of the cities it
-    // serves. A customer who has chosen no city is served only by a company
-    // that serves all cities.
-    //
-    // The city an order or a service request is for is the one it names
-    // (`deliveryCityId` on an order, `cityId` on a request: a customer can
-    // order for someone in another city), and the customer's own city when it
-    // names none (older app versions). A pickup order is collected by the
-    // customer in person, so it is not tied to a city.
     function companyServesCity(companyId, cityId) {
       let cities = get(/databases/$(database)/documents/companies/$(companyId))
         .data.get('serviceCityIds', []);
@@ -502,24 +421,19 @@ service cloud.firestore {
           : signedInUser().get('cityId', '') in cities);
     }
 
-    // Every signed-in user registers the phones that should receive their
-    // push notifications (FCM device tokens), and nothing else rides along.
-    // The app keeps the newest few; the push relay drops tokens FCM rejects.
-    // Which kinds of phone notification a person wants: one yes/no per kind, in
-    // their own profile, read by the push relay before it sends. Nothing else
-    // can ride along with it.
     function isOwnPushPrefsUpdate() {
       let prefs = request.resource.data.get('pushPrefs', {});
       return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['pushPrefs'])
         && prefs is map
-        && prefs.keys().hasOnly(['orders', 'chat', 'serviceRequests', 'reports', 'platform', 'cityAnnouncements', 'usdRate'])
+        && prefs.keys().hasOnly(['orders', 'chat', 'serviceRequests', 'reports', 'platform', 'cityAnnouncements', 'usdRate', 'announcements'])
         && prefs.get('orders', true) is bool
         && prefs.get('chat', true) is bool
         && prefs.get('serviceRequests', true) is bool
         && prefs.get('reports', true) is bool
         && prefs.get('platform', true) is bool
         && prefs.get('cityAnnouncements', true) is bool
-        && prefs.get('usdRate', true) is bool;
+        && prefs.get('usdRate', true) is bool
+        && prefs.get('announcements', true) is bool;
     }
 
     function isOwnPushTokensUpdate() {
@@ -529,11 +443,6 @@ service cloud.firestore {
         && request.resource.data.fcmTokens.size() <= 10;
     }
 
-    // A deactivated account (isActive == false) can no longer attach receipts,
-    // send messages or create notifications, even from a session that was
-    // already open. A user with no profile document, or no isActive flag, is
-    // not treated as deactivated here. (Placing an order asks for more: see
-    // isActiveCustomer.)
     function callerIsNotDeactivated() {
       return !signedInUserExists()
         || signedInUser().get('isActive', true) != false;
@@ -553,9 +462,6 @@ service cloud.firestore {
         && signedInUser().role == 'technician';
     }
 
-    // A technician reads their own technician record, matched by the
-    // company + email already on their user profile (technician accounts
-    // are provisioned outside the app, same as company_admin accounts).
     function isSelfTechnicianRecord(companyId, email) {
       return isTechnician()
         && signedInUser().keys().hasAny(['companyId'])
@@ -567,8 +473,6 @@ service cloud.firestore {
       return get(/databases/$(database)/documents/technicians/$(technicianId)).data;
     }
 
-    // True when the order is assigned to the signed-in technician's own
-    // technician record.
     function isMyAssignedOrder() {
       return isTechnician()
         && resource.data.technicianId is string
@@ -603,21 +507,10 @@ service cloud.firestore {
       ]);
     }
 
-    // ── Category tree ──────────────────────────────────────────────────────
-    // Categories form ONE tree shared by products and services. A category
-    // names its parent (`parentId`, absent/null for a top-level one) and stores
-    // the ids of every ancestor, root first (`ancestorIds`), so a cycle can be
-    // refused with ONE lookup and any depth works. Categories created before
-    // trees existed have no parent: they are simply top-level ones.
     function categoryPath(categoryId) {
       return /databases/$(database)/documents/categories/$(categoryId);
     }
 
-    // The parent as it will be AFTER this write or batch, so a move can rewrite
-    // a category and its descendants together. It must exist, not be the
-    // category itself or one of its descendants (the category
-    // is not among the parent's ancestors) and not be awaiting deletion; and
-    // the stored chain must be exactly the parent's chain plus the parent.
     function isValidCategoryParent(categoryId) {
       let data = request.resource.data;
       let parentId = data.get('parentId', null);
@@ -638,26 +531,18 @@ service cloud.firestore {
         && request.resource.data.name is string
         && request.resource.data.name.size() > 0
         && request.resource.data.name.size() <= 100
-        // The name in each language shown to customers. Optional so categories
-        // created before names had two languages stay valid.
         && isOptionalCategoryName('nameAr')
         && isOptionalCategoryName('nameEn')
-        // Where the category sits in the customer's list; absent means "after
-        // the ones that have a position".
         && (request.resource.data.get('sortOrder', null) == null
           || (request.resource.data.sortOrder is int
             && request.resource.data.sortOrder >= 0
             && request.resource.data.sortOrder < 100000))
         && request.resource.data.description is string
         && request.resource.data.iconName is string
-        // The tile colour Platform Admin picked (a palette name); absent or
-        // empty means the app picks one.
         && request.resource.data.get('color', '') is string
         && request.resource.data.get('color', '').size() <= 20
         && request.resource.data.isActive is bool
         && request.resource.data.get('deletionPending', false) is bool
-        // The trash: when it went there, which category the whole subtree was
-        // sent with, and whether it was active before.
         && (request.resource.data.get('trashedAt', null) == null
           || request.resource.data.trashedAt is timestamp)
         && request.resource.data.get('trashRootId', '') is string
@@ -687,13 +572,9 @@ service cloud.firestore {
       return isValidCategoryWrite(categoryId)
         && request.resource.data.id == resource.data.id
         && request.resource.data.createdAt == resource.data.createdAt
-        // Where it sits is only checked when it changes (a move, or the rewrite
-        // of a descendant's chain), so renaming or deactivating needs no lookup.
         && ((request.resource.data.get('parentId', null) == resource.data.get('parentId', null)
             && request.resource.data.get('ancestorIds', []) == resource.data.get('ancestorIds', []))
           || isValidCategoryParent(categoryId))
-        // Into the trash (stamped with this request's time), out of it (the
-        // marker removed), or left as it is.
         && (request.resource.data.get('trashedAt', null) == resource.data.get('trashedAt', null)
           || request.resource.data.get('trashedAt', null) == null
           || request.resource.data.trashedAt == request.time)
@@ -716,23 +597,16 @@ service cloud.firestore {
             ]);
     }
 
-    // A category a product or service may be newly attached to: it exists, is
-    // active and is not awaiting deletion. Products and services share the
-    // one tree.
     function categoryAllowsAssignment(categoryId) {
       let category = get(categoryPath(categoryId)).data;
       return category.get('isActive', false) == true
         && category.get('deletionPending', false) != true;
     }
 
-    // The category exists (Platform Admin's own writes).
     function categoryExists(categoryId) {
       return exists(categoryPath(categoryId));
     }
 
-    // True once a category has been marked for deletion: what its products,
-    // services and service links may be deleted for. One lookup each (the
-    // rules allow only 20 per request, and a batch of deletes shares them).
     function categoryIsPending(categoryId) {
       return get(categoryPath(categoryId)).data.get('deletionPending', false) == true;
     }
@@ -763,8 +637,6 @@ service cloud.firestore {
         && request.resource.data.name.size() > 0
         && request.resource.data.description is string
         && request.resource.data.isActive is bool
-        // Optional: the company that created this service itself. Absent or
-        // null means a Platform Admin catalogue service.
         && (request.resource.data.get('ownerCompanyId', null) == null
           || (request.resource.data.ownerCompanyId is string
             && request.resource.data.ownerCompanyId.size() > 0))
@@ -785,15 +657,10 @@ service cloud.firestore {
             .hasOnly(['categoryId', 'name', 'description', 'isActive']);
     }
 
-    // A category a company may assign to its own service: it must exist, be
-    // active and not awaiting deletion (get() fails, denying the write, when it
-    // does not exist).
     function isActiveCategory(categoryId) {
       return categoryAllowsAssignment(categoryId);
     }
 
-    // A company admin creates a service of their own company: it is owned by
-    // that company and starts active in an active category.
     function isCompanyOwnServiceCreate(serviceId) {
       let owner = request.resource.data.get('ownerCompanyId', null);
       return owner is string
@@ -802,9 +669,6 @@ service cloud.firestore {
         && isActiveCategory(request.resource.data.categoryId);
     }
 
-    // A company admin edits only a service their own company created (never
-    // a Platform Admin catalogue service), and can only move it to an active
-    // category. The owner can never change.
     function isCompanyOwnServiceUpdate(serviceId) {
       let owner = resource.data.get('ownerCompanyId', null);
       return owner is string
@@ -815,9 +679,6 @@ service cloud.firestore {
           || isActiveCategory(request.resource.data.categoryId));
     }
 
-    // An optional offer on a priced product or company service: an offer
-    // price above 0 and below the normal price, an optional end time and one
-    // of the known badges. No offer price means no end time and no badge.
     function isValidOffer(data) {
       return (data.get('offerPrice', null) == null
           && data.get('offerEndsAt', null) == null
@@ -848,9 +709,6 @@ service cloud.firestore {
       ]);
     }
 
-    // price is optional: absent/null means the company set no price (nothing
-    // is shown). A given price must be a positive number; 0 is never stored
-    // as a stand-in. note is the company's own short text for the service.
     function isValidCompanyServiceWrite(companyServiceId) {
       let data = request.resource.data;
       return hasRequiredCompanyServiceKeys()
@@ -888,10 +746,6 @@ service cloud.firestore {
               'offerBadge', 'updatedAt']);
     }
 
-    // Platform Admin's only write on a company's service link: ending its
-    // running offer (price, end time and badge cleared together, the server's
-    // time in updatedAt). The company's price, note and on / off switch stay
-    // the company's.
     function isPlatformAdminServiceOfferEnd() {
       let before = resource.data;
       let after = request.resource.data;
@@ -905,11 +759,6 @@ service cloud.firestore {
     }
 
     match /users/{uid} {
-      // Owners read their own profile. Platform Admin can additionally read
-      // customer profiles (queries must filter on role == 'customer'), and the
-      // company_admin / technician profiles of a company that NO LONGER EXISTS,
-      // so those left-over profiles can be cleaned up. The profiles of a live
-      // company's people stay unreadable to Platform Admin.
       allow get: if isOwner(uid)
         || (isPlatformAdmin()
           && (resource.data.role in ['customer', 'platform_admin'] || isOrphanedStaffProfile()));
@@ -939,20 +788,14 @@ service cloud.firestore {
         || isPlatformAdminAdminUpdate(uid)
         || isPlatformAdminAdminTrashUpdate(uid);
 
-      // The company_admin / technician profile of a company that is gone, a
-      // customer's profile, or a Platform Admin's own or one in the trash:
-      // the last three only in the batch that records the deletion
-      // (deleted_accounts). Every profile of a live company stays.
       allow delete: if (isPlatformAdmin()
           && resource.data.get('role', '') in ['company_admin', 'technician']
           && companyIsGoneAfter(resource.data.get('companyId', '')))
         || isPlatformAdminCustomerDelete(uid)
+        || isOwnCustomerDelete(uid)
         || isPlatformAdminAdminDelete(uid);
     }
 
-    // A customer's saved products and services, private to them. The id is
-    // fixed per item, so one is saved once, and only something that exists can
-    // be saved. An entry is added or removed, never edited.
     function isValidFavoriteCreate(favoriteId) {
       let data = request.resource.data;
       return data.keys().hasOnly(['kind', 'targetId', 'name', 'createdAt'])
@@ -977,41 +820,36 @@ service cloud.firestore {
       allow delete: if isOwner(uid);
     }
 
-    // The record that Platform Admin deleted a customer account. The login
-    // itself cannot be removed from here (no Admin SDK on this plan), so this
-    // is what keeps the person out: they can no longer make a profile, and the
-    // app tells them the account was deleted. Written once, in the same batch
-    // that deletes the profile; it holds no personal data; nobody changes or
-    // removes it. The person reads their own, Platform Admin any.
     function isValidDeletedAccountCreate(uid) {
       let data = request.resource.data;
       let target = /databases/$(database)/documents/users/$(uid);
-      return isPlatformAdmin()
-        && data.keys().hasOnly(['id', 'deletedAt', 'deletedBy'])
+      return data.keys().hasOnly(['id', 'deletedAt', 'deletedBy'])
         && data.keys().hasAll(['id', 'deletedAt', 'deletedBy'])
         && data.id == uid
         && data.deletedBy == request.auth.uid
         && data.deletedAt == request.time
         && exists(target)
         && !existsAfter(target)
-        // A customer (never the caller's own profile), or a Platform Admin:
-        // the caller's own, or another's that is in the trash.
         && ((get(target).data.get('role', '') == 'customer'
-            && uid != request.auth.uid)
-          || (get(target).data.get('role', '') == 'platform_admin'
+            && (uid == request.auth.uid || isPlatformAdmin()))
+          || (isPlatformAdmin()
+            && get(target).data.get('role', '') == 'platform_admin'
             && (uid == request.auth.uid
               || get(target).data.get('trashedAt', null) != null)));
     }
 
     match /deleted_accounts/{uid} {
       allow get: if isOwner(uid) || isPlatformAdmin();
-      allow list: if false;
-      allow create: if isValidDeletedAccountCreate(uid);
-      allow update, delete: if false;
+      allow list: if isSignedIn() && isPlatformAdmin();
+      allow create: if isSignedIn() && isValidDeletedAccountCreate(uid);
+      allow update: if isSignedIn()
+        && accountWipeIsDue(uid)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['wipedAt'])
+        && request.resource.data.wipedAt == request.time;
+      allow delete: if false;
     }
 
     match /categories/{categoryId} {
-      // The catalogue is public: visitors browse the customer site signed out.
       allow get, list: if true;
 
       allow create: if isPlatformAdmin()
@@ -1021,10 +859,6 @@ service cloud.firestore {
       allow update: if isPlatformAdmin()
         && isSafeCategoryUpdate(categoryId);
 
-      // Platform Admin removes a category only after marking it for deletion
-      // (`deletionPending`, which also stops any new product or service being
-      // attached to it). The dashboard marks the whole subtree, deletes the
-      // products, services and service links in it, then the categories.
       allow delete: if isPlatformAdmin()
         && resource.data.get('deletionPending', false) == true;
     }
@@ -1032,28 +866,19 @@ service cloud.firestore {
     match /services/{serviceId} {
       allow get, list: if true;
 
-      // Only a company creates a service (its own). Platform Admin no longer
-      // adds catalogue services; it can still edit, move or switch off any.
       allow create: if request.resource.data.id == serviceId
         && isCompanyOwnServiceCreate(serviceId);
 
-      // Platform Admin may move a service to another existing category.
       allow update: if (isPlatformAdmin()
           && isSafeServiceUpdate(serviceId)
           && (request.resource.data.categoryId == resource.data.categoryId
             || categoryExists(request.resource.data.categoryId)))
         || isCompanyOwnServiceUpdate(serviceId);
 
-      // Only while its category is marked for deletion by Platform Admin
-      // (deleting a category deletes the services in its tree). The owning
-      // company, its admins and staff are never touched.
       allow delete: if isPlatformAdmin()
         && categoryIsPending(resource.data.categoryId);
     }
 
-    // Optional GPS point (companies and orders). Both values are absent/null,
-    // or both are numbers inside the valid latitude/longitude range. Strings
-    // and out-of-range values are rejected.
     function isValidCoordinatePair(lat, lng) {
       return (lat == null && lng == null)
         || (lat is number && lng is number
@@ -1097,18 +922,15 @@ service cloud.firestore {
       ]);
     }
 
-    // Every text an order carries has a length limit, so one order stays a
-    // few kilobytes (the company app and the Platform Admin load whole order
-    // lists). The numbers are the ones used elsewhere for the same things:
-    // service requests (address 500, phone 30, customer name 120, company
-    // name 200), products (name 200), receipts (file name 100). The id is
-    // 10 characters from the app (20 for a Firestore auto id); 36 leaves room
-    // for a longer format and is well inside what notifications accept (128).
+    function isValidVisitSlot(slot) {
+      return slot is map
+        && slot.keys().hasOnly(['date', 'period'])
+        && slot.date is string
+        && slot.date.matches('20[0-9]{2}-[01][0-9]-[0-3][0-9]')
+        && slot.period in ['morning', 'afternoon', 'evening'];
+    }
+
     function isValidOrderCreate(orderId) {
-      // One name for the new order: every step of a path counts towards the 1000
-      // expressions a request may evaluate, and this function reads it over fifty
-      // times. Spelled out in full, a delivery order goes over that limit and is
-      // refused however correct it is (order-expression-limit.rules.test.ts).
       let data = request.resource.data;
       return hasRequiredOrderKeys()
         && orderId.size() <= 36
@@ -1138,8 +960,6 @@ service cloud.firestore {
         && data.totalAmount > 0
         && data.deliveryAddress is string
         && data.deliveryAddress.size() <= 500
-        // A typed address, a map point, or both; never neither. Spaces alone
-        // are no address.
         && (data.deliveryAddress.trim().size() > 0
           || orderHasDeliveryPoint(data))
         && isValidCoordinatePair(
@@ -1147,19 +967,12 @@ service cloud.firestore {
           data.get('deliveryLongitude', null))
         && (data.get('deliveryMethod', 'delivery') != 'pickup'
           || !orderHasDeliveryPoint(data))
-        // The phone in the international form the app and the site save
-        // (`+249912345678`): a plus and 7 to 15 digits, as E.164 allows.
         && data.contactPhone is string
         && data.contactPhone.matches('[+][0-9]{7,15}')
         && (!data.keys().hasAny(['deliveryMethod'])
           || data.deliveryMethod in ['delivery', 'pickup'])
         && (data.get('deliveryMethod', 'delivery') != 'pickup'
           || data.deliveryFee == 0)
-        // The city the order is delivered to: a short text. Whether it is one
-        // the company serves is checked by companyServesOrder (a company that
-        // lists cities only accepts those). It is not checked against the
-        // city list here: that list costs too many of the 1000 expressions an
-        // order's rules may evaluate.
         && (!('deliveryCityId' in data)
           || (data.deliveryCityId is string
             && data.deliveryCityId.size() > 0
@@ -1169,70 +982,38 @@ service cloud.firestore {
             && data.customerName.size() <= 120))
         && data.paymentStatus == 'pending_verification'
         && data.orderStatus == 'processing'
-        // Every order is placed with its payment receipt, stored in the same
-        // write under this name (orderComesWithItsReceipt). A stored receipt
-        // is only the customer's claim: the payment is confirmed by the
-        // company alone (isCompanyPaymentConfirmation).
         && data.receiptFileName is string
         && data.receiptFileName.size() > 0
         && data.receiptFileName.size() <= 100
-        // A new order takes no stock. stockReserved becomes true only in the
-        // write that confirms its payment and takes its stock
-        // (isCompanyPaymentConfirmation), so a cancellation gives back
-        // exactly what was taken.
         && data.stockReserved == false
-        // The server's time, never the customer's: the 24-hour payment
-        // verification window is counted from createdAt.
         && data.createdAt == request.time
         && data.updatedAt == request.time;
     }
 
-    // Orders go only to a company that exists and is active (a company with
-    // no stored status counts as active, as everywhere else). A deactivated,
-    // pending, rejected or deleted company, or a made-up id, takes no orders.
     function companyAcceptsOrders(companyId) {
       let path = /databases/$(database)/documents/companies/$(companyId);
       return exists(path)
         && get(path).data.get('status', 'active') == 'active';
     }
 
-    // The ordered product must exist and belong to the company the order is
-    // sent to, so an order can never take (or be filed against) another
-    // company's stock.
     function orderProductBelongsToCompany(order) {
       let productPath = /databases/$(database)/documents/products/$(order.productId);
       return exists(productPath)
         && get(productPath).data.get('companyId', '') == order.companyId;
     }
 
-    // The two names an order carries are the product's own: its name and the
-    // company name stored on it. The customer chooses neither, so the words
-    // the company later reads in its order list, the order's conversation and
-    // the "new order" notification are never the customer's own text. (The
-    // same product document is already read for the price and the stock, so
-    // this costs no extra read.)
     function orderNamesMatchProduct(order) {
       let product = get(/databases/$(database)/documents/products/$(order.productId)).data;
       return order.productName == product.name
         && order.get('companyName', '') == product.get('companyName', '');
     }
 
-    // The receipt document of a new order is written in the same write as the
-    // order, and the name on the order is that receipt's own name
-    // (isValidReceiptCreate checks the receipt itself).
     function orderComesWithItsReceipt(orderId, order) {
       let receiptPath = /databases/$(database)/documents/order_receipts/$(orderId);
       return existsAfter(receiptPath)
         && getAfter(receiptPath).data.fileName == order.receiptFileName;
     }
 
-    // The customer records the name of a receipt on their own order. Nothing
-    // else may change, and updatedAt is the server's time (never a value, or
-    // a type, of the customer's choosing).
-    // Every order is now placed with its receipt, so this is only for an older
-    // order that has none yet, and only while its payment waits: a receipt
-    // name, once there, and any order whose payment the company confirmed,
-    // keep the receipt the company actually checked (F2).
     function isCustomerReceiptAttachment(orderId) {
       return resource.data.customerId == request.auth.uid
         && callerIsNotDeactivated()
@@ -1263,8 +1044,6 @@ service cloud.firestore {
         && request.resource.data.updatedAt == request.time;
     }
 
-    // Cancelled is final: nothing moves a cancelled order again (only
-    // isCompanyOrderCancellation can make an order cancelled).
     function isAllowedOrderStatusTransition(fromStatus, toStatus) {
       return fromStatus != 'cancelled'
         && (fromStatus == toStatus
@@ -1277,35 +1056,25 @@ service cloud.firestore {
       return resource.data.installationSelected == true
         && request.resource.data.technicianId is string
         && request.resource.data.technicianId.size() > 0
-        // What notifications accept as a recipient id (real ids are 20-28).
         && request.resource.data.technicianId.size() <= 128
         && request.resource.data.technicianName is string
         && request.resource.data.technicianName.size() > 0
-        // The limit on a technician's name when their account is created.
         && request.resource.data.technicianName.size() <= 120
-        // The assigned technician must belong to the same company as the
-        // order and must currently be active, even if a tampered client
-        // sends a different technicianId.
         && assignedTechnician(request.resource.data.technicianId).companyId == resource.data.companyId
         && assignedTechnician(request.resource.data.technicianId).isActive == true
-        // The name the customer reads on the order is the technician's own,
-        // as their record holds it when they are assigned (ORD-8).
         && request.resource.data.technicianName
           == assignedTechnician(request.resource.data.technicianId).get('fullName', '');
     }
 
-    // Company admins may only move an order forward through
-    // Processing -> Out for Delivery -> Completed, once its payment is
-    // confirmed (which is when its stock is taken), and assign a technician
-    // to the order's installation add-on. The payment is confirmed only
-    // through isCompanyPaymentConfirmation. Every write must really change
-    // something: a write that only touches updatedAt is refused, so nothing
-    // can pass for a confirmation it is not.
     function isCompanyOrderManagementUpdate() {
       return request.resource.data.diff(resource.data).affectedKeys()
-          .hasOnly(['orderStatus', 'technicianId', 'technicianName', 'updatedAt'])
+          .hasOnly(['orderStatus', 'technicianId', 'technicianName', 'visit', 'updatedAt'])
         && request.resource.data.diff(resource.data).affectedKeys()
-          .hasAny(['orderStatus', 'technicianId', 'technicianName'])
+          .hasAny(['orderStatus', 'technicianId', 'technicianName', 'visit'])
+        && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['visit'])
+          || (resource.data.installationSelected == true
+            && resource.data.orderStatus in ['processing', 'out_for_delivery']
+            && isValidVisitSlot(request.resource.data.visit)))
         && request.resource.data.updatedAt == request.time
         && request.resource.data.paymentStatus in ['pending_verification', 'confirmed']
         && (request.resource.data.orderStatus == resource.data.orderStatus
@@ -1319,9 +1088,6 @@ service cloud.firestore {
           || isValidTechnicianAssignment());
     }
 
-    // A technician may only move an assigned order forward through
-    // Processing -> Out for Delivery -> Completed, once its payment is
-    // confirmed; they cannot touch payment status or reassignment.
     function isTechnicianOrderStatusUpdate() {
       return isMyAssignedOrder()
         && resource.data.paymentStatus == 'confirmed'
@@ -1334,19 +1100,11 @@ service cloud.firestore {
         );
     }
 
-    // How long a company has to verify a new order's payment. After that the
-    // order may be cancelled as expired; with no server, the company's app
-    // does it when its Orders page is opened. Judged by the server's clock
-    // (request.time) against createdAt, which is pinned to the server's time
-    // when the order is placed, so nobody can move the deadline.
     function paymentVerificationExpired(order) {
       return order.createdAt is timestamp
         && request.time >= order.createdAt + duration.value(24, 'h');
     }
 
-    // True when the order's product can no longer cover it: the product is
-    // gone, now belongs to another company (its id was reused), or has fewer
-    // units left than the order's quantity.
     function productCannotCover(order) {
       let productPath = /databases/$(database)/documents/products/$(order.productId);
       return !exists(productPath)
@@ -1355,41 +1113,10 @@ service cloud.firestore {
         || get(productPath).data.stockCount < order.quantity;
     }
 
-    // Whether the order has already taken its stock from the product. Only an
-    // order placed under these rules has not: it is stored with stockReserved
-    // false (isValidOrderCreate) until its payment confirmation takes the
-    // stock and sets it true. An order placed before stock moved to the
-    // confirmation took its stock when it was placed: it says true, or has no
-    // stockReserved field at all (the rules of that time did not allow the
-    // field). A missing field therefore means "taken", never "not taken".
-    // Nothing but the payment confirmation (false to true) can add, remove or
-    // change the field, and createdAt plays no part, so no client can move an
-    // order from one kind to the other.
     function orderTookStock(order) {
       return order.get('stockReserved', true) != false;
     }
 
-    // Only the order's company cancels it, and only while it is Processing
-    // (never once it is Out for Delivery or Completed), with its payment
-    // either still waiting for verification or already confirmed. The reason
-    // is one of three fixed values:
-    //   'company'      by hand, at any time while cancellable;
-    //   'expired'      the payment was not verified within 24 hours;
-    //   'out_of_stock' the payment is not verified yet and the product can
-    //                  no longer cover the order (productCannotCover), so it
-    //                  can never be confirmed. The company returns the money
-    //                  outside the app.
-    // Nothing else on the order may change.
-    //
-    // Stock goes back only for an order that took it (orderTookStock: its
-    // payment was confirmed, or it was placed before stock moved to the
-    // confirmation) whose product still exists AND still belongs to the
-    // order's company, exactly the order's own quantity, in the same write
-    // (isStockReturn on the product), and stockReleased records it. Any other
-    // order, or one whose product is gone (even if another company has since
-    // created a product under the same id), is cancelled with stockReleased
-    // false and no stock change. Because cancelled is final, stock can never
-    // be given back twice for one order.
     function isCompanyOrderCancellation(orderId) {
       let before = resource.data;
       let after = request.resource.data;
@@ -1405,7 +1132,6 @@ service cloud.firestore {
         && after.orderStatus == 'cancelled'
         && after.cancelledAt == request.time
         && after.updatedAt == request.time
-        // The company may say why, in a few words the customer can read.
         && (!after.keys().hasAny(['cancelNote'])
           || (after.cancelNote is string && after.cancelNote.size() <= 300))
         && (after.cancelReason == 'company'
@@ -1414,7 +1140,9 @@ service cloud.firestore {
             && paymentVerificationExpired(before))
           || (after.cancelReason == 'out_of_stock'
             && before.paymentStatus == 'pending_verification'
-            && productCannotCover(before)))
+            && productCannotCover(before))
+          || (after.cancelReason == 'customer_request'
+            && before.get('cancelRequestStatus', '') == 'pending'))
         && after.stockReleased == returnsStock
         && (!returnsStock
           || (getAfter(productPath).data.get('lastReleasedOrderId', '') == orderId
@@ -1422,10 +1150,52 @@ service cloud.firestore {
               == get(productPath).data.stockCount + before.quantity));
     }
 
-    // After a PAID order was cancelled, the company gives the money back
-    // outside the app. This records, once, that it did (`refundedAt`, the
-    // server's time); nothing else on the order changes, and a refund
-    // already recorded can never be written again.
+    function isCustomerPreferredVisit() {
+      return resource.data.customerId == request.auth.uid
+        && callerIsNotDeactivated()
+        && resource.data.installationSelected == true
+        && resource.data.orderStatus == 'processing'
+        && !('visit' in resource.data)
+        && request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['preferredVisit', 'updatedAt'])
+        && request.resource.data.updatedAt == request.time
+        && isValidVisitSlot(request.resource.data.preferredVisit);
+    }
+
+    function isCustomerCancelRequest() {
+      let before = resource.data;
+      let after = request.resource.data;
+      return before.customerId == request.auth.uid
+        && callerIsNotDeactivated()
+        && before.orderStatus == 'processing'
+        && before.paymentStatus in ['pending_verification', 'confirmed']
+        && before.get('cancelRequestStatus', '') != 'pending'
+        && after.diff(before).affectedKeys()
+          .hasOnly(['cancelRequestStatus', 'cancelRequestNote', 'cancelRequestedAt', 'updatedAt'])
+        && after.cancelRequestStatus == 'pending'
+        && after.cancelRequestNote is string
+        && after.cancelRequestNote.size() > 0
+        && after.cancelRequestNote.size() <= 300
+        && after.cancelRequestedAt == request.time
+        && after.updatedAt == request.time;
+    }
+
+    function isCompanyCancelRequestDecline() {
+      let before = resource.data;
+      let after = request.resource.data;
+      return isCompanyAdminOf(before.companyId)
+        && before.orderStatus == 'processing'
+        && before.get('cancelRequestStatus', '') == 'pending'
+        && after.diff(before).affectedKeys()
+          .hasOnly(['cancelRequestStatus', 'cancelRequestReply', 'cancelRequestDecidedAt', 'updatedAt'])
+        && after.cancelRequestStatus == 'declined'
+        && after.cancelRequestReply is string
+        && after.cancelRequestReply.size() > 0
+        && after.cancelRequestReply.size() <= 300
+        && after.cancelRequestDecidedAt == request.time
+        && after.updatedAt == request.time;
+    }
+
     function isCompanyRefundMark() {
       let before = resource.data;
       let after = request.resource.data;
@@ -1438,12 +1208,6 @@ service cloud.firestore {
         && after.updatedAt == request.time;
     }
 
-    // Platform Admin cancels an order that is stuck, with the fixed reason
-    // 'admin'. Everything is as for the company's own cancellation
-    // (isCompanyOrderCancellation): only while Processing, with its payment
-    // waiting or confirmed, nothing else on the order changes, and the stock
-    // goes back, once and exactly the order's quantity, only for an order that
-    // took it. The admin writes the reason into the activity log.
     function isPlatformAdminOrderCancellation(orderId) {
       let before = resource.data;
       let after = request.resource.data;
@@ -1467,26 +1231,6 @@ service cloud.firestore {
               == get(productPath).data.stockCount + before.quantity));
     }
 
-    // The company confirms a payment and takes the order's stock in ONE
-    // write. Only the order's own company, only while the order is Processing
-    // with its payment still waiting, and only once its receipt is stored (a
-    // receipt proves nothing by itself: this confirmation is the company's
-    // decision). On the order, nothing but paymentStatus (to 'confirmed'),
-    // stockReserved (to true) and updatedAt (the server's time) changes, so
-    // the price and every other field stay exactly as they were ordered, even
-    // if the product's price has changed since.
-    //
-    // In the same write the product - which must still exist, still belong to
-    // the order's company and still have at least the order's quantity - is
-    // lowered by exactly that quantity, with the order id in lastOrderId. Two
-    // confirmations racing for the last units are judged against the stock
-    // as stored, so only as many as the stock covers go through. When the
-    // stock does not cover the order, nothing is written: the order stays
-    // waiting, to be restocked and confirmed, or cancelled.
-    //
-    // An order placed before stock moved to the confirmation already took its
-    // stock when it was placed (orderTookStock): it is confirmed without
-    // taking any more, and only paymentStatus and updatedAt change.
     function isCompanyPaymentConfirmation(orderId) {
       let before = resource.data;
       let after = request.resource.data;
@@ -1512,36 +1256,17 @@ service cloud.firestore {
           : after.diff(before).affectedKeys().hasOnly(['paymentStatus', 'updatedAt']));
     }
 
-    // A new order is for a real product document that could be bought right
-    // now: marked available, with a price, and with at least the ordered
-    // quantity in stock. Nothing is taken here: the stock is taken when the
-    // company confirms the payment (isCompanyPaymentConfirmation), and the
-    // customer never writes the product. A product id with no document (such
-    // as the built-in demo catalogue) cannot be ordered.
     function orderedProductIsAvailable(productId, quantity) {
       let productPath = /databases/$(database)/documents/products/$(productId);
       return exists(productPath)
         && get(productPath).data.get('inStock', true) == true
-        // A product Platform Admin hid cannot be ordered.
         && get(productPath).data.get('hidden', false) != true
-        // Nor one its own company took off sale (a draft or an archived one).
         && get(productPath).data.get('status', 'published') == 'published'
-        // A product without a price cannot be ordered through checkout.
         && get(productPath).data.get('price', null) != null
         && get(productPath).data.stockCount is int
         && get(productPath).data.stockCount >= quantity;
     }
 
-    // The flat charge the app adds when the customer chooses Delivery (Pickup
-    // is free). Keep in step with CheckoutScreen._standardDeliveryFee.
-    function standardDeliveryFee() {
-      return 15000;
-    }
-
-    // What a product sells for right now, judged by the server's clock
-    // (request.time), never the customer's: the offer price while its offer
-    // runs, otherwise the normal price. Null for a product without a price
-    // ("price on request"). Mirrors OfferPricing.salePrice in the app.
     function productSalePrice(product) {
       let price = product.get('price', null);
       let offer = product.get('offerPrice', null);
@@ -1554,20 +1279,6 @@ service cloud.firestore {
         : price;
     }
 
-    // Every money field of a new order is recomputed from the product
-    // document and must match exactly, so a tampered client cannot choose its
-    // own price, fees or total:
-    //   unitPrice       = the product's sale price now
-    //   productSubtotal = unitPrice x quantity
-    //   installationFee = the product's installation price when installation
-    //                     is chosen (the product must offer it, and the order
-    //                     must be delivered: the app offers installation only
-    //                     with Delivery), otherwise 0
-    //   deliveryFee     = the standard fee for Delivery, 0 for Pickup
-    //   totalAmount     = productSubtotal + installationFee + deliveryFee
-    // Delivery itself is allowed only for a product its company delivers (a
-    // product with no stored flag counts as delivered, as in the app).
-    // A product without a price can never be ordered this way.
     function isOrderPricedFromProduct(order, product) {
       let unitPrice = productSalePrice(product);
       let pickup = order.get('deliveryMethod', 'delivery') == 'pickup';
@@ -1581,25 +1292,17 @@ service cloud.firestore {
             && product.get('installationPrice', null) != null
             && order.installationFee == product.installationPrice)
           : order.installationFee == 0)
-        && order.deliveryFee == (pickup ? 0 : standardDeliveryFee())
+        && order.deliveryFee == 0
         && order.totalAmount
           == order.productSubtotal + order.installationFee + order.deliveryFee;
     }
 
-    // The product document always exists here (orderProductBelongsToCompany
-    // and orderedProductIsAvailable require it), so every order is priced
-    // from it.
     function orderPriceIsTrusted(order) {
       let productPath = /databases/$(database)/documents/products/$(order.productId);
       return exists(productPath)
         && isOrderPricedFromProduct(order, get(productPath).data);
     }
 
-    // The other half of isCompanyOrderCancellation: the product gets back
-    // exactly the quantity its stock-reserving order took, in the same write
-    // that cancels that order (recording the order id in lastReleasedOrderId).
-    // Nothing else on the product can change. It happens once per order,
-    // because the order must go from Processing to cancelled in this write.
     function isStockReturn(productId) {
       let before = resource.data;
       let after = request.resource.data;
@@ -1619,8 +1322,6 @@ service cloud.firestore {
       let order = get(orderPath).data;
       return exists(orderPath)
         && order.productId == productId
-        // Only the order's own company's product: never one another company
-        // created later under the same id.
         && before.get('companyId', '') == order.companyId
         && orderTookStock(order)
         && order.orderStatus == 'processing'
@@ -1665,23 +1366,13 @@ service cloud.firestore {
         'offerPriceUsd',
         'installationPriceUsd',
         'usdRateApplied',
+        'condition',
+        'warrantyMonths',
         'createdAt',
         'updatedAt'
       ]);
     }
 
-    // A product the company prices in US dollars keeps what it typed in
-    // dollars next to the Sudanese-pound prices worked out from its own dollar
-    // rate (companies/{id}.usdRate), and the rate they were worked out with:
-    //   priceUsd             the price in dollars; price is then set too
-    //   offerPriceUsd        an offer in dollars, below priceUsd
-    //   installationPriceUsd the installation price in dollars
-    //   usdRateApplied       the rate price/offerPrice/installationPrice use
-    // The pounds stay the prices everything else reads (orders included), so
-    // the sum itself is the company's to keep right and is not checked here.
-    // A dollar offer or installation price only counts beside its pounds, and
-    // is not required to go when they do: Platform Admin ending an offer
-    // clears only the pounds, and the product must stay editable after it.
     function hasValidProductUsdPrices(data) {
       return (data.get('priceUsd', null) == null
           || (data.priceUsd is number
@@ -1699,16 +1390,6 @@ service cloud.firestore {
           || (data.usdRateApplied is number && data.usdRateApplied > 0));
     }
 
-    // Optional fields the company sets on its own product. Older documents
-    // have none of them, so each one is judged with a default:
-    //   status              the company's own visibility; absent = published
-    //   sku                 the company's own product code
-    //   lowStockThreshold   when it wants to be warned about low stock
-    //   imageUrls           up to five pictures; imageUrl stays the first one,
-    //                       so older apps keep showing a picture
-    //   specificationsOrder the order its specifications are shown in
-    // Rules cannot loop over a list, so the entries are the clients' to keep
-    // clean; here only the kind and the size are checked.
     function hasValidProductExtras(data) {
       return data.get('status', 'published') in ['published', 'draft', 'archived']
         && data.get('sku', '') is string
@@ -1720,7 +1401,11 @@ service cloud.firestore {
         && data.get('imageUrls', []) is list
         && data.get('imageUrls', []).size() <= 5
         && data.get('specificationsOrder', []) is list
-        && data.get('specificationsOrder', []).size() <= 50;
+        && data.get('specificationsOrder', []).size() <= 50
+        && data.get('condition', 'new') in ['new', 'used', 'refurbished']
+        && (data.get('warrantyMonths', 0) is int
+          && data.get('warrantyMonths', 0) >= 0
+          && data.get('warrantyMonths', 0) <= 120);
     }
 
     function isValidProductData() {
@@ -1733,12 +1418,8 @@ service cloud.firestore {
         && data.name.size() > 0
         && data.name.size() <= 200
         && data.imageUrl is string
-        // Optional reference into the official categories collection, owned
-        // solely by Platform Admin. Absent/null means uncategorized.
         && (data.get('categoryId', null) == null
           || (data.categoryId is string && data.categoryId.size() > 0))
-        // Optional: absent/null means "price on request". A given price must
-        // still be a positive number; 0 is never stored as a stand-in.
         && (data.get('price', null) == null
           || (data.price is number && data.price > 0))
         && data.currency == 'SDG'
@@ -1746,7 +1427,6 @@ service cloud.firestore {
         && data.stockCount >= 0
         && data.inStock is bool
         && data.description is string
-        // Optional brand name ("HP"); absent or empty means none.
         && data.get('brand', '') is string
         && data.get('brand', '').size() <= 60
         && data.specifications is map
@@ -1758,8 +1438,6 @@ service cloud.firestore {
           || (data.isInstallationAvailable == false
             && data.installationPrice == null))
         && isValidOffer(data)
-        // Set only by Platform Admin (isPlatformAdminProductModeration): a
-        // product that is hidden is kept from customers, with the reason.
         && data.get('hidden', false) is bool
         && data.get('hiddenReason', '') is string
         && data.get('hiddenReason', '').size() <= 200
@@ -1768,12 +1446,6 @@ service cloud.firestore {
         && data.updatedAt == request.time;
     }
 
-    // A category assignment must point at a category that exists and is
-    // currently active (get() fails, denying the write, when it does not
-    // exist). Only checked when the category is being newly
-    // assigned or changed, so a product already pointing at a category the
-    // Platform Admin later deactivates keeps its reference and can still be
-    // edited (stock, price, etc.) without being forced off that category.
     function isValidProductCategoryAssignment(previousCategoryId) {
       let categoryId = request.resource.data.get('categoryId', null);
       return categoryId == null
@@ -1781,11 +1453,6 @@ service cloud.firestore {
         || categoryAllowsAssignment(categoryId);
     }
 
-    // Platform Admin hides a product from customers (with the reason, which
-    // the company sees) or shows it again, and ends a running offer. Nothing
-    // else on the product changes, so price, stock, name and every other field
-    // stay the company's. Hiding needs a reason; showing clears it; ending an
-    // offer clears the price, the end time and the badge together.
     function isPlatformAdminProductModeration() {
       let before = resource.data;
       let after = request.resource.data;
@@ -1808,31 +1475,17 @@ service cloud.firestore {
             && after.get('offerBadge', null) == null));
     }
 
-    // The company name a product shows is its company's own name: the
-    // customer sees it on the product and it is copied into the order, so a
-    // company must never sell under another company's name. Checked when the
-    // product is made and whenever the name on it changes (an edit that leaves
-    // the name as it was, a stock change at payment for instance, still works
-    // after the company renamed itself).
     function productCompanyNameIsReal() {
       return request.resource.data.companyName
         == get(/databases/$(database)/documents/companies/$(request.resource.data.companyId)).data.name;
     }
 
-    // A product Platform Admin hid is read only by its own company and by
-    // Platform Admin: the reason it was hidden (fraud, a forbidden item...)
-    // means nobody else should get it, not even by asking for it directly.
     function readsHiddenProduct() {
       return isSignedIn()
         && (isPlatformAdmin() || isCompanyAdminOf(resource.data.companyId));
     }
 
     match /products/{productId} {
-      // The catalogue is public (visitors browse signed out), hidden products
-      // left out. A list must ask for them with where hidden == false, so every
-      // product carries `hidden` (false unless Platform Admin hid it).
-      // A product that is gone reads as gone (the order flows ask whether it
-      // still exists).
       allow get: if resource == null
         || resource.data.get('hidden', false) == false
         || readsHiddenProduct();
@@ -1848,10 +1501,6 @@ service cloud.firestore {
         && request.resource.data.get('hiddenReason', '') == ''
         && isValidProductCategoryAssignment(null);
 
-      // Only the owning company edits a product, its stock included (a payment
-      // confirmation lowers the stock through this branch, bound to the order
-      // by isCompanyPaymentConfirmation). A customer never writes a product:
-      // placing an order takes no stock.
       allow update: if (isCompanyAdminOf(resource.data.companyId)
           && request.resource.data.id == resource.data.id
           && request.resource.data.companyId == resource.data.companyId
@@ -1865,20 +1514,12 @@ service cloud.firestore {
         || isStockReturn(productId)
         || isPlatformAdminProductModeration();
 
-      // A company admin deletes their own products. Platform Admin can remove
-      // a product only in the same batch that deletes (or after it has
-      // deleted) its company, so deleting a company can clean up its catalogue
-      // but no live company's product can be touched. Orders keep their own
-      // copy of the product/company names, so order history is unaffected.
       allow delete: if isCompanyAdminOf(resource.data.companyId)
         || (isPlatformAdmin()
           && resource.data.companyId is string
           && resource.data.companyId.size() > 0
           && !existsAfter(
             /databases/$(database)/documents/companies/$(resource.data.companyId)))
-        // ... or while its category is marked for deletion by Platform Admin
-        // (deleting a category deletes the products in its tree). The company
-        // that owns the product is never touched.
         || (isPlatformAdmin()
           && resource.data.get('categoryId', null) is string
           && resource.data.categoryId.size() > 0
@@ -1915,8 +1556,6 @@ service cloud.firestore {
         && data.updatedAt == request.time;
     }
 
-    // The one edit a technician may make to their own record: whether they
-    // are taking new jobs ("available") or not.
     function isOwnTechnicianAvailabilityUpdate() {
       return isTechnician()
         && callerIsNotDeactivated()
@@ -1949,20 +1588,11 @@ service cloud.firestore {
 
       allow update: if isOwnTechnicianAvailabilityUpdate();
 
-      // Removed by their own company (the owner's choice, 2026-11-14): with
-      // no record the app and the portal both refuse the technician, while
-      // past orders keep their technicianName. Platform Admin also removes
-      // them together with a deleted company.
       allow delete: if isCompanyAdminOf(resource.data.companyId)
         || (isPlatformAdmin()
           && companyIsGoneAfter(resource.data.get('companyId', '')));
     }
 
-    // Legacy technician invitations from the retired invite/claim flow.
-    // Technician accounts are now created directly by their company admin,
-    // so nothing can create or claim an invitation any more. Any left-over
-    // documents stay readable to Platform Admin and their company, and are
-    // removed together with a deleted company.
     match /technicianInvites/{inviteId} {
       allow get, list: if isSignedIn()
         && (isPlatformAdmin() || isCompanyAdminOf(resource.data.companyId));
@@ -1977,23 +1607,6 @@ service cloud.firestore {
       return get(/databases/$(database)/documents/orders/$(orderId)).data;
     }
 
-    // A notification carries no text of its own. Its `type` says what
-    // happened, and the app and the push relay build the words from the type
-    // and the product name, so nobody can write a message that looks like it
-    // came from the system. Each kind of sender may only send its own types:
-    //   the order's customer      -> its company:    new_order, new_review
-    //   the order's company admin -> its customer:   payment_confirmed,
-    //                                out_for_delivery, order_completed,
-    //                                review_reply
-    //   the assigned technician   -> its customer:   out_for_delivery,
-    //                                order_completed
-    //   the order's company admin -> its technician: technician_assigned,
-    //                                job_ready (payment confirmed),
-    //                                job_cancelled
-    //   the assigned technician   -> its company:    job_completed
-
-    // The company_admin notification may only be created by the customer who
-    // owns that order, targeting the order's own company.
     function isValidCompanyAdminNotificationCreate() {
       let order = notificationOrder(request.resource.data.orderId);
       return order.companyId == request.resource.data.recipientId
@@ -2003,16 +1616,12 @@ service cloud.firestore {
             && request.resource.data.type == 'job_completed'));
     }
 
-    // A customer notification may only be created by the company admin of
-    // that order, or by the technician currently assigned to it.
     function isValidCustomerNotificationCreate() {
       let order = notificationOrder(request.resource.data.orderId);
       return order.customerId == request.resource.data.recipientId
         && ((isCompanyAdminOf(order.companyId)
             && request.resource.data.type in
               ['payment_confirmed', 'out_for_delivery', 'order_completed', 'review_reply'])
-          // The customer learns a technician was sent (2026-11-18): only once
-          // the order really has one.
           || (isCompanyAdminOf(order.companyId)
             && request.resource.data.type == 'order_technician_assigned'
             && order.get('technicianId', '') is string
@@ -2025,8 +1634,6 @@ service cloud.firestore {
             && request.resource.data.type in ['out_for_delivery', 'order_completed']));
     }
 
-    // A technician notification may only be created by the company admin
-    // who assigned that technician to the order.
     function isValidTechnicianNotificationCreate() {
       let order = notificationOrder(request.resource.data.orderId);
       return order.technicianId == request.resource.data.recipientId
@@ -2035,9 +1642,6 @@ service cloud.firestore {
           ['technician_assigned', 'job_ready', 'job_cancelled'];
     }
 
-    // No `title` or `body`: free text is not stored at all. A notification is
-    // about an order (`orderId`) or about a service request
-    // (`serviceRequestId`), never both and never neither.
     function hasRequiredNotificationKeys() {
       return request.resource.data.keys().hasOnly([
           'id',
@@ -2062,12 +1666,10 @@ service cloud.firestore {
         ]);
     }
 
-    // One notification per order and type (per technician for an assignment),
-    // and one per service request and type: the id is fixed, so sending the
-    // same thing again is refused as an edit of the one that exists.
     function notificationIdFor(data) {
       return data.keys().hasAny(['serviceRequestId'])
         ? data.serviceRequestId + '_' + data.type
+          + (data.recipientType == 'technician' ? '_' + data.recipientId : '')
         : (data.recipientType == 'technician'
           ? data.orderId + '_' + data.type + '_' + data.recipientId
           : data.orderId + '_' + data.type);
@@ -2077,10 +1679,6 @@ service cloud.firestore {
       return get(/databases/$(database)/documents/service_requests/$(requestId)).data;
     }
 
-    // A notification about a service request goes between its two sides only:
-    // from the customer who sent it to the company it was sent to (a new or a
-    // cancelled request), or from that company's admin to the customer (the
-    // company's answers). Technicians have no service request notifications.
     function isValidServiceRequestNotificationCreate() {
       let data = request.resource.data;
       let serviceRequest = notificationServiceRequest(data.serviceRequestId);
@@ -2088,6 +1686,24 @@ service cloud.firestore {
           && data.type in ['new_service_request', 'service_request_cancelled']
           && serviceRequest.customerId == request.auth.uid
           && serviceRequest.companyId == data.recipientId)
+        || (data.recipientType == 'company_admin'
+          && data.type == 'job_completed'
+          && serviceRequest.companyId == data.recipientId
+          && isTechnicianOfOrder(serviceRequest))
+        || (data.recipientType == 'customer'
+          && data.type in ['service_request_in_progress', 'service_request_completed']
+          && serviceRequest.customerId == data.recipientId
+          && isTechnicianOfOrder(serviceRequest))
+        || (data.recipientType == 'technician'
+          && data.type in ['technician_assigned', 'job_ready']
+          && serviceRequest.technicianId == data.recipientId
+          && isCompanyAdminOf(serviceRequest.companyId))
+        || (data.recipientType == 'technician'
+          && data.type == 'job_cancelled'
+          && serviceRequest.technicianId == data.recipientId
+          && serviceRequest.status == 'cancelled'
+          && (serviceRequest.customerId == request.auth.uid
+            || isCompanyAdminOf(serviceRequest.companyId)))
         || (data.recipientType == 'customer'
           && data.type in [
             'service_request_accepted',
@@ -2099,12 +1715,6 @@ service cloud.firestore {
           && isCompanyAdminOf(serviceRequest.companyId));
     }
 
-    // Platform Admin tells a person that their report moved on: "in progress"
-    // or "closed". It is written in the same batch that changes the report, so
-    // the report must really be in that status, and it goes only to the
-    // person who sent it (a customer by their uid, a company admin by their
-    // company id). The one text it holds, the subject, is the report's own.
-    // One per report and type: the id is fixed.
     function isValidReportNotificationCreate(notificationId) {
       let data = request.resource.data;
       return isSignedIn()
@@ -2124,12 +1734,6 @@ service cloud.firestore {
         && reportNotificationMatchesReport();
     }
 
-    // Platform Admin tells people what it did, in the same batch that does it:
-    //   an order it cancelled      -> the customer, and the company's admins;
-    //   a product it hid or showed -> the company that owns it.
-    // The notification holds no text of its own (the apps and the relay word
-    // it from the type and the name), and what it says must be true of the
-    // order or product as the batch leaves it.
     function isValidAdminOrderNotificationCreate(notificationId) {
       let data = request.resource.data;
       return isSignedIn()
@@ -2149,11 +1753,6 @@ service cloud.firestore {
         && adminOrderNotificationMatchesOrder();
     }
 
-    // The company tells the customer it cancelled their order, in the same
-    // write that cancels it: the order must really be cancelled by the company
-    // (by hand, as out of stock, or as expired) in that write, the notice goes
-    // to the order's customer, and it carries the order's own product name.
-    // One per order: the id is fixed.
     function isValidCompanyCancelNotificationCreate(notificationId) {
       let data = request.resource.data;
       let order = getAfter(/databases/$(database)/documents/orders/$(data.orderId)).data;
@@ -2173,7 +1772,7 @@ service cloud.firestore {
         && data.createdAt == request.time
         && isCompanyAdminOf(order.companyId)
         && order.orderStatus == 'cancelled'
-        && order.get('cancelReason', '') in ['company', 'out_of_stock', 'expired']
+        && order.get('cancelReason', '') in ['company', 'out_of_stock', 'expired', 'customer_request']
         && data.recipientId == order.customerId
         && data.productName == order.productName;
     }
@@ -2212,13 +1811,6 @@ service cloud.firestore {
         && adminProductNotificationMatchesProduct();
     }
 
-    // Platform Admin tells a company about a decision on it (2026-11-18):
-    // the company activated, suspended or not accepted; a review on it hidden
-    // or shown again; a catalogue service it offers stopped or back; an offer
-    // on its product or service ended. Written by Platform Admin only, to an
-    // existing company, with no text of its own (the apps word it from the
-    // type and the name). It may name the review, product, service or company
-    // service it is about, so the apps can open it. Auto ids.
     function isValidAdminCompanyNoticeCreate(notificationId) {
       let data = request.resource.data;
       return isSignedIn()
@@ -2257,11 +1849,6 @@ service cloud.firestore {
         && product.get('hidden', false) == (data.type == 'product_hidden');
     }
 
-    // Platform Admin tells a person their account became a company's: written
-    // in the batch that does it, addressed to the new company's admins (they
-    // read it once they sign in again). It names the person and the company,
-    // and the batch must really have turned that customer into that company's
-    // admin. One per company: the id is fixed.
     function isValidAdminAccountNotificationCreate(notificationId) {
       let data = request.resource.data;
       return isSignedIn()
@@ -2297,14 +1884,6 @@ service cloud.firestore {
         && data.productName == getAfter(company).data.get('name', '');
     }
 
-    // A person tells the Platform Admins about something they must look at,
-    // right after writing it:
-    //   new_report  they sent a report (reports/{reportId});
-    //   low_review  a customer rated 1 or 2 stars (reviews/{reviewId}).
-    // It goes to every Platform Admin at once (recipientType 'platform_admin',
-    // recipientId 'platform'). Its only text is the report's subject or the
-    // rated item's name, and the report or review must be the caller's own.
-    // One per report or review: the id is fixed.
     function isValidPlatformNotificationCreate(notificationId) {
       let data = request.resource.data;
       return isSignedIn()
@@ -2348,7 +1927,6 @@ service cloud.firestore {
         && data.productName == getAfter(path).data.targetName;
     }
 
-    // What the notification says must be true of the report as the batch leaves it.
     function reportNotificationMatchesReport() {
       let data = request.resource.data;
       let report = getAfter(/databases/$(database)/documents/reports/$(data.reportId)).data;
@@ -2362,8 +1940,6 @@ service cloud.firestore {
         && data.productName == report.subject;
     }
 
-    // The only text a notification holds is the name of what it is about, and
-    // it must be that order's product name or that request's service name.
     function notificationNameIsTrusted() {
       let data = request.resource.data;
       return data.keys().hasAny(['serviceRequestId'])
@@ -2371,8 +1947,6 @@ service cloud.firestore {
         : data.productName == notificationOrder(data.orderId).productName;
     }
 
-    // A notification is about an order (`orderId`) or about a service request
-    // (`serviceRequestId`), never both and never neither.
     function isNotificationAboutOneThing() {
       let data = request.resource.data;
       return (data.keys().hasAny(['orderId'])
@@ -2387,11 +1961,6 @@ service cloud.firestore {
           && data.serviceRequestId.size() <= 128);
     }
 
-    // `senderId` names who created the notification (the push relay only
-    // sends a notification for its own sender). `productName` is the only
-    // text, and it must be the order's own product name; a product name is
-    // at most 200 characters (isValidProductData). Ids are far shorter than
-    // 128 (Firestore ids are 20 characters, the app's order ids about 11).
     function isValidNotificationCreate(notificationId) {
       return hasRequiredNotificationKeys()
         && request.resource.data.id == notificationId
@@ -2411,9 +1980,6 @@ service cloud.firestore {
         && request.resource.data.createdAt == request.time;
     }
 
-    // A notification's recipient may read it: the customer themself, any
-    // admin of the target company, the technician it was assigned to, or any
-    // Platform Admin for one addressed to all of them.
     function isNotificationRecipient() {
       return (resource.data.recipientType == 'customer'
           && resource.data.recipientId == request.auth.uid)
@@ -2427,19 +1993,6 @@ service cloud.firestore {
           && assignedTechnician(resource.data.recipientId).email == signedInUser().email);
     }
 
-    // Platform-wide notices, written only by Platform Admin and read by every
-    // app (even before sign-in, so a maintenance message can be shown at the
-    // login screen). One document, `public`, holds three notices:
-    //   maintenance   the apps show it instead of the app while it is on;
-    //   announcement  a banner for everyone, customers or companies, of one
-    //                 kind (info, warning or success);
-    //   update        the lowest app build allowed to be used (0 = none): an
-    //                 older app must update before it can be used.
-    // Maintenance and the announcement each carry an Arabic and an English text
-    // of at most 300 characters (some text while on), an optional schedule
-    // (startsAt / endsAt, the end after the start) that turns them on and off
-    // by itself, and an optional button (an https link with a label of at most
-    // 40 characters) that opens a page. There is nothing private in the document.
     function isValidNoticeSchedule(notice) {
       return (notice.startsAt == null || notice.startsAt is timestamp)
         && (notice.endsAt == null || notice.endsAt is timestamp)
@@ -2495,10 +2048,6 @@ service cloud.firestore {
         && data.updatedBy == request.auth.uid;
     }
 
-    // The list of cities (platform_settings/cities): `items` carries each
-    // city's names and place, `ids` the same cities' ids so the rules can
-    // check an id with one read. Platform Admin adds cities and hides them;
-    // an id is never taken out, so nothing already saved turns invalid.
     function isValidCitiesDocument() {
       let data = request.resource.data;
       return data.keys().hasOnly(['items', 'ids', 'updatedAt'])
@@ -2512,10 +2061,6 @@ service cloud.firestore {
         && data.updatedAt == request.time;
     }
 
-    // The terms and conditions: the first publication is version 1; after
-    // that a version either keeps its number (a correction people need not
-    // accept again) or goes up by one (everyone is asked again). Both texts are
-    // limited in size, and at least one has words in it.
     function isValidTermsDocument() {
       let data = request.resource.data;
       return data.keys().hasOnly(['version', 'textAr', 'textEn', 'updatedAt', 'updatedBy'])
@@ -2548,11 +2093,6 @@ service cloud.firestore {
       allow delete: if false;
     }
 
-    // "A company now serves your city": one per company and city, ever (its id
-    // is the pair, and it can never be changed or removed), written by the
-    // company's own admin or by Platform Admin once the city is among the
-    // company's service cities. Nobody reads them from the apps: the push
-    // relay reads one to tell the customers of that city.
     function isValidCityAnnouncement(announcementId) {
       let data = request.resource.data;
       let companyPath = /databases/$(database)/documents/companies/$(data.companyId);
@@ -2578,10 +2118,35 @@ service cloud.firestore {
       allow update, delete: if false;
     }
 
-    // Platform Admin's own activity trail: who changed what, and when. Append
-    // only: an entry is written by the admin it names (actorId is the signed-in
-    // uid, createdAt is the server's time) and can never be edited or deleted,
-    // not even by Platform Admin. Only Platform Admin reads it.
+    function isBroadcastText(value, max, required) {
+      return value is string && value.size() <= max && (!required || value.trim().size() > 0);
+    }
+
+    function isValidPlatformBroadcast() {
+      let data = request.resource.data;
+      return data.keys().hasOnly(['audience', 'titleAr', 'bodyAr', 'titleEn', 'bodyEn', 'linkUrl', 'senderId', 'senderName', 'createdAt'])
+        && data.keys().hasAll(['audience', 'titleAr', 'bodyAr', 'titleEn', 'bodyEn', 'linkUrl', 'senderId', 'senderName', 'createdAt'])
+        && data.audience in ['all', 'customers', 'companies']
+        && isBroadcastText(data.titleAr, 65, true)
+        && isBroadcastText(data.bodyAr, 240, true)
+        && isBroadcastText(data.titleEn, 65, false)
+        && isBroadcastText(data.bodyEn, 240, false)
+        && (data.titleEn.trim().size() > 0) == (data.bodyEn.trim().size() > 0)
+        && data.linkUrl is string
+        && data.linkUrl.size() <= 300
+        && (data.linkUrl == '' || data.linkUrl.matches('https://((company|tech)[.])?sictm[.]net(/[^ ]*)?'))
+        && data.senderId == request.auth.uid
+        && data.senderName is string
+        && data.senderName.size() <= 200
+        && data.createdAt == request.time;
+    }
+
+    match /platform_broadcasts/{broadcastId} {
+      allow get, list: if isPlatformAdmin();
+      allow create: if isPlatformAdmin() && isValidPlatformBroadcast();
+      allow update, delete: if false;
+    }
+
     function isValidAuditEntry() {
       let data = request.resource.data;
       return data.keys().hasOnly(['actorId', 'actorName', 'action', 'targetType', 'targetId', 'targetName', 'detail', 'createdAt'])
@@ -2596,11 +2161,6 @@ service cloud.firestore {
         && data.createdAt == request.time;
     }
 
-    // A report (a problem a customer, a company admin or a technician sends to
-    // the platform team): "I did not get my order", "this company is
-    // misleading". The sender writes it once, in their own name, as new and
-    // with no reply; they read only their own. Platform Admin reads them all and
-    // changes only the status and the written outcome. Nobody deletes one.
     function isValidReportCreate(reportId) {
       let data = request.resource.data;
       let me = signedInUser();
@@ -2609,7 +2169,7 @@ service cloud.firestore {
         && me.get('role', '') in ['customer', 'company_admin', 'technician']
         && data.keys().hasOnly([
           'id', 'reporterId', 'reporterRole', 'reporterName', 'reporterEmail',
-          'companyId', 'reason', 'subject', 'details', 'orderRef',
+          'companyId', 'reason', 'subject', 'details', 'orderRef', 'chatRef',
           'status', 'resolution', 'createdAt', 'updatedAt'
         ])
         && data.keys().hasAll([
@@ -2626,7 +2186,14 @@ service cloud.firestore {
           || (data.companyId is string
             && data.companyId.size() > 0
             && data.companyId == me.get('companyId', '')))
-        && data.reason in ['order_problem', 'payment', 'company_conduct', 'product_issue', 'app_problem', 'other']
+        && data.reason in ['order_problem', 'payment', 'company_conduct', 'product_issue', 'app_problem', 'other',
+          'chat_abuse', 'chat_fraud', 'chat_spam', 'chat_other']
+        && ((data.reason in ['chat_abuse', 'chat_fraud', 'chat_spam', 'chat_other'])
+          == data.keys().hasAny(['chatRef']))
+        && (!data.keys().hasAny(['chatRef'])
+          || (me.role == 'technician' || data.chatRef.senderRole == 'technician'
+            ? isValidReportedTechMessage(data.chatRef)
+            : isValidReportedMessage(data.chatRef)))
         && data.subject is string && data.subject.size() > 0 && data.subject.size() <= 120
         && data.details is string && data.details.size() > 0 && data.details.size() <= 2000
         && (!('orderRef' in data.keys())
@@ -2638,14 +2205,32 @@ service cloud.firestore {
         && reportCountsAgainstQuota(reportId);
     }
 
-    // At most 5 reports per person in ANY 24 hours, against spam, the same way
-    // the order limit works: the person's quota document keeps the times of
-    // their last five reports in five slots, t0..t4, written in turn; `next`
-    // is the slot the next report writes and it always holds the oldest of the
-    // five. A new report is allowed only when that slot is empty or at least 24
-    // hours old, and it must write the server's time there and move `next` on,
-    // in the same batch as the report. Keep the limit in step with
-    // ReportQuota.reportsPerDay in the app.
+    function isValidReportedTechMessage(ref) {
+      let message = get(/databases/$(database)/documents/customerTechChats/$(ref.chatId)/messages/$(ref.messageId)).data;
+      return ref is map
+        && ref.keys().hasOnly(['chatId', 'messageId', 'text', 'senderRole'])
+        && ref.chatId is string && ref.chatId.size() > 0
+        && ref.messageId is string && ref.messageId.size() > 0
+        && isCustomerTechChatWriter(ref.chatId)
+        && message.senderId != request.auth.uid
+        && ref.text == message.text
+        && ref.senderRole == message.senderRole;
+    }
+
+    function isValidReportedMessage(ref) {
+      let chat = get(/databases/$(database)/documents/chats/$(ref.chatId)).data;
+      let message = get(/databases/$(database)/documents/chats/$(ref.chatId)/messages/$(ref.messageId)).data;
+      return ref is map
+        && ref.keys().hasOnly(['chatId', 'messageId', 'text', 'senderRole'])
+        && ref.chatId is string && ref.chatId.size() > 0
+        && ref.messageId is string && ref.messageId.size() > 0
+        && isChatParticipant(chat)
+        && message.senderId != request.auth.uid
+        && message.get('deleted', false) != true
+        && ref.text == message.text
+        && ref.senderRole == message.senderRole;
+    }
+
     function reportCountsAgainstQuota(reportId) {
       let quotaPath = /databases/$(database)/documents/report_quota/$(request.auth.uid);
       let after = getAfter(quotaPath).data;
@@ -2669,9 +2254,6 @@ service cloud.firestore {
         && after.diff(before).affectedKeys().hasOnly([slot, 'next', 'lastReportId']);
     }
 
-    // The quota document is only ever written together with a brand-new report
-    // of its owner (whose own create rule checks the step), never on its own
-    // and never deleted.
     function isReportQuotaWrite(uid) {
       let data = request.resource.data;
       let reportPath = /databases/$(database)/documents/reports/$(data.lastReportId);
@@ -2700,13 +2282,6 @@ service cloud.firestore {
         && data.updatedAt == request.time;
     }
 
-    // A company asks to join the platform (company_applications/{uid}). The
-    // person sends it from their own verified customer account, one request
-    // per account (the id is their uid). Platform Admin reviews it: approving
-    // means turning that same account into the company's admin
-    // (isPlatformAdminCustomerToCompanyAdmin), then marking the request
-    // approved; rejecting gives a reason the sender reads. After a rejection
-    // the sender may correct and send it again.
     function isValidCompanyApplicationData(applicationId) {
       let data = request.resource.data;
       return data.keys().hasOnly(['id', 'applicantId', 'applicantEmail', 'companyName', 'contactName',
@@ -2746,15 +2321,12 @@ service cloud.firestore {
         && data.status in ['approved', 'rejected']
         && data.decisionNote is string
         && data.decisionNote.size() <= 500
-        // A rejection always says why, so the sender knows what to correct.
         && (data.status == 'approved' || data.decisionNote.trim().size() > 0)
         && data.decidedAt == request.time
         && data.updatedAt == request.time;
     }
 
     match /company_applications/{applicationId} {
-      // The sender reads their own (also before it exists, by its id), and
-      // Platform Admin reads them all.
       allow get: if isSignedIn()
         && (applicationId == request.auth.uid || isPlatformAdmin());
       allow list: if isPlatformAdmin();
@@ -2772,7 +2344,10 @@ service cloud.firestore {
             && isValidCompanyApplicationData(applicationId))
           || isPlatformAdminApplicationDecision());
 
-      allow delete: if false;
+      allow delete: if isSignedIn()
+        && (applicationId == request.auth.uid || isPlatformAdmin())
+        && existsAfter(/databases/$(database)/documents/deleted_accounts/$(applicationId))
+        && !existsAfter(/databases/$(database)/documents/users/$(applicationId));
     }
 
     match /reports/{reportId} {
@@ -2780,12 +2355,9 @@ service cloud.firestore {
         || (isSignedIn() && resource.data.reporterId == request.auth.uid);
       allow create: if isValidReportCreate(reportId);
       allow update: if isPlatformAdminReportUpdate();
-      allow delete: if false;
+      allow delete: if isSignedIn() && accountWipeIsDue(resource.data.reporterId);
     }
 
-    // Internal notes Platform Admins leave on a company, a customer or an order.
-    // Nobody else reads or writes them. A note is written once, signed with the
-    // writer's own id and the server time, and only its author removes it.
     function isValidAdminNoteCreate() {
       let data = request.resource.data;
       return isPlatformAdmin()
@@ -2811,12 +2383,6 @@ service cloud.firestore {
       allow delete: if isPlatformAdmin() && resource.data.authorId == request.auth.uid;
     }
 
-    // Usage figures for the Platform Admin, with no personal content: one tiny
-    // document per person per day they opened the app (usage_days, whose id is
-    // the day and their uid, so it can be written once and never changed), and a
-    // running count of how often each product was opened (product_stats). Only
-    // Platform Admin reads either. A person can only add one to a count, in
-    // their own name.
     function callerRoleIn(roles) {
       return signedInUserExists()
         && callerIsNotDeactivated()
@@ -2839,15 +2405,10 @@ service cloud.firestore {
     match /usage_days/{usageId} {
       allow get, list: if isPlatformAdmin();
       allow create: if isValidUsageDayCreate(usageId);
-      allow update, delete: if false;
+      allow update: if false;
+      allow delete: if isSignedIn() && accountWipeIsDue(resource.data.userId);
     }
 
-    // A customer's view of a product counts at most once in any 24 hours.
-    // Each customer has one marker per product, product_views/{productId}_{uid},
-    // holding the server time of their last counted view. The marker is
-    // written (created, or moved on once 24 hours have passed) in the same
-    // write as the count goes up, and the count only goes up with it, so
-    // repeating the request adds nothing.
     function isProductViewMarkerWrite(viewId) {
       let data = request.resource.data;
       return callerRoleIn(['customer'])
@@ -2859,8 +2420,6 @@ service cloud.firestore {
         && data.lastAt == request.time;
     }
 
-    // The marker of this customer for this product was moved to now in this
-    // very write: the one way a view is counted.
     function viewMarkedNow(productId) {
       let marker = /databases/$(database)/documents/product_views/$(productId + '_' + request.auth.uid);
       return existsAfter(marker)
@@ -2868,7 +2427,6 @@ service cloud.firestore {
     }
 
     match /product_views/{viewId} {
-      // A customer may look at their own marker; nobody lists them.
       allow get: if isSignedIn() && resource.data.userId == request.auth.uid;
       allow create: if isProductViewMarkerWrite(viewId)
         && exists(/databases/$(database)/documents/products/$(request.resource.data.productId));
@@ -2876,11 +2434,9 @@ service cloud.firestore {
         && resource.data.userId == request.auth.uid
         && resource.data.productId == request.resource.data.productId
         && request.time > resource.data.lastAt + duration.value(24, 'h');
-      allow delete: if false;
+      allow list, delete: if isSignedIn() && accountWipeIsDue(resource.data.userId);
     }
 
-    // Only customers' views count, and only of a product that exists, once
-    // per customer per product in any 24 hours (product_views above).
     match /product_stats/{productId} {
       allow get, list: if isPlatformAdmin();
 
@@ -2906,8 +2462,6 @@ service cloud.firestore {
       allow update, delete: if false;
     }
 
-    // What the push relay has already sent (written only with its service
-    // account, which the rules do not govern). The app never touches it.
     match /push_log/{entryId} {
       allow read, write: if false;
     }
@@ -2916,7 +2470,6 @@ service cloud.firestore {
       allow get, list: if isSignedIn()
         && (isPlatformAdmin() || isNotificationRecipient());
 
-      // A deactivated account can no longer send notifications.
       allow create: if isValidReportNotificationCreate(notificationId)
         || isValidAdminOrderNotificationCreate(notificationId)
         || isValidCompanyCancelNotificationCreate(notificationId)
@@ -2942,10 +2495,6 @@ service cloud.firestore {
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['isRead'])
         && request.resource.data.isRead is bool;
 
-      // Whoever it was addressed to may delete it (never its sender, never
-      // anyone else). Platform Admin may delete only what was addressed to a
-      // deleted company's admin, to one of its technicians once that
-      // technician is gone, or to a customer whose account it deleted.
       allow delete: if isSignedIn()
         && (isNotificationRecipient()
           || (isPlatformAdmin()
@@ -2965,10 +2514,6 @@ service cloud.firestore {
                   /databases/$(database)/documents/technicians/$(resource.data.recipientId))))));
     }
 
-    // The accounts a company receives manual payments on (shown to customers
-    // on the payment screen). Rules cannot loop over a list, so the (few)
-    // allowed entries are checked by position. Keep the limit in step with
-    // PaymentAccount.maxPerCompany in the app.
     function isValidPaymentAccount(account) {
       return account is map
         && account.keys().hasOnly(['bankName', 'accountName', 'accountNumber', 'phoneNumber'])
@@ -2995,13 +2540,6 @@ service cloud.firestore {
         && (accounts.size() < 5 || isValidPaymentAccount(accounts[4]));
     }
 
-    // A place customers can collect orders from. Mirrors PickupPoint in the
-    // app: a name, an optional written address and an optional map point.
-    //
-    // Written to stay cheap: a rule may evaluate at most 1000 expressions, and
-    // five of these sit beside up to five payment accounts in one company
-    // update. A point that is not a map, or has no name, makes keys() / .name
-    // fail, which refuses the write all the same.
     function isValidPickupPoint(point) {
       let address = point.get('address', '');
       return point.keys().hasOnly(['name', 'address', 'latitude', 'longitude'])
@@ -3041,9 +2579,6 @@ service cloud.firestore {
           'serviceCityIds',
           'updatedAt'
         ])
-        // The lists are checked only when they are being changed (what is
-        // stored was checked when it was written), which keeps an update that
-        // touches one of them under the 1000-expression limit.
         && (!data.diff(resource.data).affectedKeys().hasAny(['pickupPoints'])
           || isValidPickupPoints(data.get('pickupPoints', [])))
         && isValidServiceCityIds(data.get('serviceCityIds', []))
@@ -3061,11 +2596,6 @@ service cloud.firestore {
         && data.updatedAt == request.time;
     }
 
-    // The company's own dollar rate: how many Sudanese pounds one US dollar
-    // costs it, which its dollar-priced products are worked out from, and when
-    // it last set or confirmed it (confirming the same rate changes only the
-    // time). Nothing else rides along, which keeps it apart from the profile
-    // update and well under the expression limit.
     function isCompanyUsdRateUpdate() {
       let data = request.resource.data;
       return data.diff(resource.data).affectedKeys().hasOnly(['usdRate', 'usdRateUpdatedAt'])
@@ -3075,12 +2605,6 @@ service cloud.firestore {
         && data.usdRateUpdatedAt == request.time;
     }
 
-    // Platform Admin decides a company's status and nothing else:
-    //   pending  -> active | rejected
-    //   active   -> inactive
-    //   inactive | rejected -> active
-    // A company without a stored status counts as active. Profile fields and
-    // ownership stay with the company's own admin.
     function isPlatformAdminCompanyStatusUpdate() {
       let current = resource.data.get('status', 'active');
       let next = request.resource.data.get('status', 'active');
@@ -3093,9 +2617,6 @@ service cloud.firestore {
           || (current in ['inactive', 'rejected'] && next == 'active'));
     }
 
-    // Platform Admin moves a company to the trash (it becomes inactive, with
-    // the time and what its status was) and brings it back (the status it had).
-    // Nothing is deleted by either; only these markers and the status change.
     function isPlatformAdminCompanyTrashUpdate() {
       let before = resource.data;
       let after = request.resource.data;
@@ -3115,8 +2636,6 @@ service cloud.firestore {
             && after.status in ['pending', 'active', 'rejected', 'inactive']));
     }
 
-    // Platform Admin may also set the cities a company serves (and nothing
-    // else with it), so a company can be fixed or listed from the admin panel.
     function isPlatformAdminCompanyCitiesUpdate() {
       return isPlatformAdmin()
         && request.resource.data.diff(resource.data).affectedKeys()
@@ -3130,9 +2649,6 @@ service cloud.firestore {
       return !data.keys().hasAny([key]) || data[key] is string;
     }
 
-    // Platform Admin adds a company as an active, unrated company with only
-    // the ordinary profile fields. Linking a company_admin account to it is
-    // done separately (users/{uid}.companyId).
     function isValidPlatformAdminCompanyCreate() {
       let data = request.resource.data;
       return isPlatformAdmin()
@@ -3176,16 +2692,11 @@ service cloud.firestore {
         && data.get('updatedAt', request.time) == request.time;
     }
 
-    // An active company must be deactivated before it can be deleted; a
-    // pending, rejected or inactive one can be removed by Platform Admin.
     function isPlatformAdminCompanyDelete() {
       return isPlatformAdmin()
         && resource.data.get('status', 'active') != 'active';
     }
 
-    // Who may read a company that is not active (pending, rejected,
-    // deactivated or in the trash): its own admin and technicians, and
-    // Platform Admin. Nobody else sees its phone, e-mail or payment accounts.
     function readsOwnOrAnyCompany(companyId) {
       return isSignedIn()
         && (isPlatformAdmin()
@@ -3193,35 +2704,77 @@ service cloud.firestore {
           || (isTechnician() && signedInUser().get('companyId', '') == companyId));
     }
 
+    function companyNameKey(name) {
+      return 'n_' + name.replace('[ \\t\\n\\r\\f\\v]+', ' ').trim().lower().replace('/', '-');
+    }
+
+    function holdsCompanyName(companyId) {
+      return getAfter(/databases/$(database)/documents/company_names/$(companyNameKey(request.resource.data.name)))
+          .data.companyId == companyId;
+    }
+
+    function isCompanyRename(companyId) {
+      let data = request.resource.data;
+      return data.diff(resource.data).affectedKeys().hasOnly(['name', 'updatedAt'])
+        && isCompanyAdminOf(companyId)
+        && data.name is string
+        && data.name.trim().size() > 0
+        && data.name.size() <= 120
+        && data.updatedAt == request.time
+        && holdsCompanyName(companyId);
+    }
+
     match /companies/{companyId} {
-      // An active company is public (visitors browse signed out). A list must
-      // ask for active companies (where status == 'active') unless the reader
-      // may see the others.
-      // A company that is gone reads as gone.
       allow get: if resource == null
         || resource.data.get('status', 'active') == 'active'
         || readsOwnOrAnyCompany(companyId);
       allow list: if resource.data.status == 'active'
         || readsOwnOrAnyCompany(companyId);
 
-      allow create: if isValidPlatformAdminCompanyCreate();
+      allow create: if isValidPlatformAdminCompanyCreate()
+        && holdsCompanyName(companyId);
 
       allow update: if isPlatformAdminCompanyStatusUpdate()
         || isPlatformAdminCompanyCitiesUpdate()
         || isPlatformAdminCompanyTrashUpdate()
-        || (isCompanyAdminOf(companyId) && isCompanyProfileUpdate())
+        || (isCompanyAdminOf(companyId)
+          && request.resource.data.name == resource.data.name
+          && isCompanyProfileUpdate())
+        || isCompanyRename(companyId)
         || (isCompanyAdminOf(companyId) && isCompanyUsdRateUpdate());
 
       allow delete: if isPlatformAdminCompanyDelete();
     }
 
-    // ── A company's private details ────────────────────────────────────────
-    // The public company document is read by everyone, visitors too, so what
-    // only some may see lives apart from it, one document per company.
+    match /company_names/{key} {
+      function carriesName(companyId) {
+        return companyNameKey(
+          getAfter(/databases/$(database)/documents/companies/$(companyId)).data.name) == key;
+      }
 
-    // The bank accounts customers transfer to. A signed-in customer reads them
-    // (to pay an order), the company's own admin and Platform Admin too; a
-    // visitor never. Only the company's admin writes them.
+      function isLeftBehind() {
+        return !existsAfter(/databases/$(database)/documents/companies/$(resource.data.companyId))
+          || !carriesName(resource.data.companyId);
+      }
+
+      function isValidClaim() {
+        let data = request.resource.data;
+        return data.keys().hasOnly(['companyId'])
+          && data.companyId is string
+          && data.companyId.size() > 0
+          && (isPlatformAdmin() || isCompanyAdminOf(data.companyId))
+          && carriesName(data.companyId);
+      }
+
+      allow get: if isSignedIn();
+      allow list: if isSignedIn() && isPlatformAdmin();
+      allow create: if isSignedIn() && isValidClaim();
+      allow update: if isSignedIn()
+        && isValidClaim()
+        && (request.resource.data.companyId == resource.data.companyId || isLeftBehind());
+      allow delete: if isSignedIn() && isPlatformAdmin() && isLeftBehind();
+    }
+
     function isValidCompanyPaymentWrite(companyId) {
       let data = request.resource.data;
       return data.keys().hasOnly(['companyId', 'paymentAccounts', 'updatedAt'])
@@ -3239,10 +2792,6 @@ service cloud.firestore {
       allow delete: if isPlatformAdmin() && companyIsGoneAfter(companyId);
     }
 
-    // The company's email: its admin's login address. Only the company's own
-    // admin and Platform Admin read it. Platform Admin writes it when the
-    // company is created (the provisioning rules compare it with the new
-    // admin's login); the company's admin may correct it afterwards.
     function isValidCompanyPrivateWrite(companyId) {
       let data = request.resource.data;
       return data.keys().hasOnly(['companyId', 'email', 'updatedAt'])
@@ -3264,7 +2813,6 @@ service cloud.firestore {
     }
 
     match /company_services/{companyServiceId} {
-      // An active link is public (visitors browse signed out).
       allow get: if resource.data.isActive == true
         || (isSignedIn()
           && (isPlatformAdmin()
@@ -3275,33 +2823,19 @@ service cloud.firestore {
           && (isPlatformAdmin()
           || isCompanyAdminOf(resource.data.companyId)));
 
-      // Only a company offers its own services.
       allow create: if isCompanyAdminOf(request.resource.data.companyId)
         && request.resource.data.id == companyServiceId
         && isValidCompanyServiceCreate(companyServiceId);
 
-      // The company edits its link (price, note, switch, offer); Platform Admin
-      // may only end a running offer (isPlatformAdminServiceOfferEnd).
       allow update: if (isCompanyAdminOf(resource.data.companyId)
           && isSafeCompanyServiceUpdate(companyServiceId))
         || isPlatformAdminServiceOfferEnd();
 
-      // Platform Admin removes the links of a company that is gone, and the
-      // links to a service that sits in a category being deleted (so deleting a
-      // service category leaves no link to a missing service).
       allow delete: if isPlatformAdmin()
         && (companyIsGoneAfter(resource.data.get('companyId', ''))
           || serviceIsInPendingCategory(resource.data.get('serviceId', '')));
     }
 
-    // ── Service requests ───────────────────────────────────────────────────
-    // A customer asks one company to perform one catalogue service. Service
-    // requests are a separate lifecycle from product orders and never touch
-    // the orders collection, stock or payment.
-
-    // An active customer account (a deactivated one cannot place orders,
-    // request services or open conversations, even from a session that is
-    // already open). An account with no profile, or no role, is not one.
     function isActiveCustomer() {
       return signedInUserExists()
         && signedInUser().get('role', '') == 'customer'
@@ -3326,6 +2860,7 @@ service cloud.firestore {
           'longitude',
           'cityId',
           'contactPhone',
+          'preferredVisit',
           'status',
           'createdAt',
           'updatedAt'
@@ -3348,10 +2883,6 @@ service cloud.firestore {
         ]);
     }
 
-    // The request must name an ACTIVE company_services link of an ACTIVE
-    // company for an existing catalogue service, and carry that link's price
-    // as it is right now (null when the company set none). It is created in
-    // the same batch as its conversation (chats/{same id}).
     function isValidServiceRequestCreate(requestId) {
       let data = request.resource.data;
       let linkPath = /databases/$(database)/documents/company_services/$(data.companyServiceId);
@@ -3386,6 +2917,8 @@ service cloud.firestore {
         && data.contactPhone is string
         && data.contactPhone.size() > 0
         && data.contactPhone.size() <= 30
+        && (!data.keys().hasAny(['preferredVisit'])
+          || isValidVisitSlot(data.preferredVisit))
         && data.status == 'pending'
         && data.createdAt == request.time
         && data.updatedAt == request.time
@@ -3397,24 +2930,18 @@ service cloud.firestore {
           || linkOfferPriceIs(get(linkPath).data, data.get('price', null)))
         && exists(companyPath)
         && get(companyPath).data.get('status', 'active') == 'active'
-        // The company is named as it names itself, never as the sender likes.
         && get(companyPath).data.name == data.companyName
-        // The city the service is wanted in, one of the cities in the list.
         && (!data.keys().hasAny(['cityId'])
           || (data.cityId is string && data.cityId in validCityIds()))
         && companyServesCity(
           data.companyId,
           data.get('cityId', signedInUser().get('cityId', '')))
         && catalogServiceExists(data.serviceId)
-        // The service is named as the catalogue names it, and the customer as
-        // their account does (or not at all): the request's conversation
-        // copies both, so the company never reads a name the sender made up.
         && data.serviceName == catalogServiceName(data.serviceId)
         && isOwnCustomerName(data.customerName)
         && existsAfter(/databases/$(database)/documents/chats/$(requestId));
     }
 
-    // The request carries the link's offer price while that offer runs.
     function linkOfferPriceIs(link, price) {
       return price != null
         && link.get('offerPrice', null) == price
@@ -3428,56 +2955,135 @@ service cloud.firestore {
         && request.resource.data.updatedAt == request.time;
     }
 
-    // The customer may withdraw their own request while it is still pending.
     function isCustomerServiceRequestCancel() {
       return resource.data.customerId == request.auth.uid
         && isServiceRequestStatusChangeOnly()
-        && resource.data.status == 'pending'
+        && resource.data.status in ['pending', 'accepted']
         && request.resource.data.status == 'cancelled';
     }
 
-    // The company moves a request forward:
-    //   pending -> accepted | rejected, accepted -> in_progress,
-    //   in_progress -> completed.
+    function isCompanyServiceAgreement() {
+      let after = request.resource.data;
+      let changed = after.diff(resource.data).affectedKeys();
+      return isCompanyAdminOf(resource.data.companyId)
+        && resource.data.status == 'accepted'
+        && changed.hasOnly(['agreedPrice', 'paymentTiming', 'visit',
+          'technicianId', 'technicianName', 'updatedAt'])
+        && changed.hasAny(['agreedPrice', 'paymentTiming', 'visit', 'technicianId'])
+        && after.updatedAt == request.time
+        && after.agreedPrice is number
+        && after.agreedPrice > 0
+        && after.agreedPrice <= 1000000000
+        && after.paymentTiming in ['before', 'after']
+        && (!changed.hasAny(['agreedPrice', 'paymentTiming'])
+          || !(resource.data.get('paymentStatus', '') in ['submitted', 'confirmed']))
+        && (!changed.hasAny(['visit']) || isValidVisitSlot(after.visit))
+        && (!changed.hasAny(['technicianId', 'technicianName'])
+          || isValidServiceTechnician(after));
+    }
+
+    function isValidServiceTechnician(after) {
+      return after.technicianId is string
+        && after.technicianId.matches('[A-Za-z0-9-]{1,128}')
+        && after.technicianName is string
+        && after.technicianName.size() <= 120
+        && assignedTechnician(after.technicianId).companyId == resource.data.companyId
+        && assignedTechnician(after.technicianId).isActive == true
+        && after.technicianName
+          == assignedTechnician(after.technicianId).get('fullName', '');
+    }
+
+    function serviceWorkMayBegin() {
+      return resource.data.get('paymentTiming', '') != 'before'
+        || resource.data.get('paymentStatus', '') == 'confirmed';
+    }
+
     function isCompanyServiceRequestTransition() {
       let from = resource.data.status;
       let to = request.resource.data.status;
       return isCompanyAdminOf(resource.data.companyId)
         && isServiceRequestStatusChangeOnly()
         && ((from == 'pending' && to in ['accepted', 'rejected'])
-          || (from == 'accepted' && to == 'in_progress')
+          || (from == 'accepted' && to == 'in_progress' && serviceWorkMayBegin())
           || (from == 'in_progress' && to == 'completed'));
     }
 
+    function isTechnicianServiceTransition() {
+      let from = resource.data.status;
+      let to = request.resource.data.status;
+      return isMyAssignedOrder()
+        && isServiceRequestStatusChangeOnly()
+        && ((from == 'accepted' && to == 'in_progress' && serviceWorkMayBegin())
+          || (from == 'in_progress' && to == 'completed'));
+    }
+
+    function isServicePaymentOpen(data) {
+      return data.get('agreedPrice', null) is number
+        && (data.paymentTiming == 'before'
+          ? data.status == 'accepted'
+          : data.status == 'completed')
+        && !(data.get('paymentStatus', '') in ['submitted', 'confirmed']);
+    }
+
+    function isCustomerServicePayment(requestId) {
+      let receiptPath = /databases/$(database)/documents/service_receipts/$(requestId);
+      return resource.data.customerId == request.auth.uid
+        && callerIsNotDeactivated()
+        && request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['paymentStatus', 'updatedAt'])
+        && request.resource.data.paymentStatus == 'submitted'
+        && request.resource.data.updatedAt == request.time
+        && isServicePaymentOpen(resource.data)
+        && existsAfter(receiptPath)
+        && getAfter(receiptPath).data.createdAt == request.time;
+    }
+
+    function isCompanyServicePaymentAnswer() {
+      return isCompanyAdminOf(resource.data.companyId)
+        && request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['paymentStatus', 'updatedAt'])
+        && resource.data.get('paymentStatus', '') == 'submitted'
+        && request.resource.data.paymentStatus in ['confirmed', 'rejected']
+        && request.resource.data.updatedAt == request.time
+        && resource.data.status != 'cancelled';
+    }
+
+    function isServiceRequestWipe() {
+      let data = request.resource.data;
+      return data.diff(resource.data).affectedKeys().hasOnly(
+          ['customerName', 'contactPhone', 'address', 'details', 'latitude', 'longitude'])
+        && data.customerName == ''
+        && data.contactPhone == ''
+        && data.address == ''
+        && data.details == ''
+        && !data.keys().hasAny(['latitude', 'longitude'])
+        && resource.data.status in ['rejected', 'completed', 'cancelled']
+        && accountWipeIsDue(resource.data.customerId);
+    }
+
     match /service_requests/{requestId} {
-      // The customer who sent it, the admins of the company it was sent to,
-      // and Platform Admin (read-only, as for orders). No other company,
-      // customer, technician or role can read it. Platform Admin never gets
-      // the request's conversation: see chats below.
       allow get, list: if isSignedIn()
         && (resource.data.customerId == request.auth.uid
           || isPlatformAdmin()
-          || isCompanyAdminOf(resource.data.companyId));
+          || isCompanyAdminOf(resource.data.companyId)
+          || isMyAssignedOrder());
 
-      // Platform Admin is read-only here: it cannot send (isActiveCustomer
-      // requires the customer role) or change a request.
       allow create: if isSignedIn()
         && isActiveCustomer()
         && isValidServiceRequestCreate(requestId);
 
       allow update: if isSignedIn()
-        && (isCustomerServiceRequestCancel()
-          || isCompanyServiceRequestTransition());
+        && (resource.data.customerId == request.auth.uid
+          ? (isCustomerServiceRequestCancel() || isCustomerServicePayment(requestId))
+          : isTechnician()
+            ? isTechnicianServiceTransition()
+            : (isCompanyServiceRequestTransition()
+              || isCompanyServiceAgreement()
+              || isCompanyServicePaymentAnswer()
+              || isServiceRequestWipe()));
 
-      // Request history is permanent.
       allow delete: if false;
     }
-
-    // ── Conversations ──────────────────────────────────────────────────────
-    // Exactly one conversation per service request or order, with the same
-    // id, and one per customer per product or company service asked about
-    // before ordering (an inquiry). Its participants are the customer and the
-    // admins of the company.
 
     function chatDoc(chatId) {
       return get(/databases/$(database)/documents/chats/$(chatId)).data;
@@ -3495,9 +3101,6 @@ service cloud.firestore {
       return isChatCustomer(chat) || isChatCompany(chat);
     }
 
-    // A conversation belongs to exactly ONE of a service request, an order, a
-    // product or a company service, told apart by which of
-    // `serviceRequestId`/`orderId`/`productId`/`companyServiceId` is set.
     function isValidChatCreate(chatId) {
       let data = request.resource.data;
       let hasRequestId = data.get('serviceRequestId', null) != null;
@@ -3531,19 +3134,26 @@ service cloud.firestore {
         && data.get('productName', '') is string
         && data.createdAt == request.time
         && data.updatedAt == request.time
-        && anchors == 1
+        && anchors <= 1
         && (hasRequestId
           ? isValidServiceRequestChatCreate(chatId, data)
           : hasOrderId
             ? isValidOrderChatCreate(chatId, data)
             : hasProductId
               ? isValidProductInquiryChatCreate(chatId, data)
-              : isValidServiceInquiryChatCreate(chatId, data));
+              : hasLinkId
+                ? isValidServiceInquiryChatCreate(chatId, data)
+                : isValidCompanyChatCreate(chatId, data));
     }
 
-    // The conversation is created by the customer in the same batch as the
-    // brand-new service request it belongs to, and copies that request's
-    // participants and names.
+    function isValidCompanyChatCreate(chatId, data) {
+      return chatId == request.auth.uid + '_company_' + data.companyId
+        && data.get('productName', '') == ''
+        && data.get('serviceName', '') == ''
+        && isValidInquiryChatCreate(data)
+        && data.companyName == companyNameOf(data.companyId);
+    }
+
     function isValidServiceRequestChatCreate(chatId, data) {
       let requestPath = /databases/$(database)/documents/service_requests/$(chatId);
       let serviceRequest = getAfter(requestPath).data;
@@ -3560,11 +3170,6 @@ service cloud.firestore {
         && serviceRequest.serviceName == data.get('serviceName', '');
     }
 
-    // An order's conversation is created by its own customer, either together
-    // with the brand-new order (one batch, like a service request) or, for an
-    // order placed before conversations existed, on its own any time
-    // afterwards. Either way it must copy that order's own participants and
-    // product name - never someone else's order.
     function isValidOrderChatCreate(chatId, data) {
       let orderPath = /databases/$(database)/documents/orders/$(chatId);
       let order = getAfter(orderPath).data;
@@ -3577,10 +3182,6 @@ service cloud.firestore {
         && order.productName == data.get('productName', '');
     }
 
-    // A customer asks a company about something before ordering it. The id is
-    // fixed per customer and item, so asking again reopens the same
-    // conversation, and it can only be opened with an active company, for
-    // something that company really offers.
     function isValidInquiryChatCreate(data) {
       let companyPath = /databases/$(database)/documents/companies/$(data.companyId);
       return data.customerName.size() <= 120
@@ -3594,9 +3195,6 @@ service cloud.firestore {
       return get(/databases/$(database)/documents/companies/$(companyId)).data.get('name', '');
     }
 
-    // Every name an inquiry carries comes from where the company would look
-    // it up itself: the product's own name, and the company's name as it is
-    // now or as the product stores it (the site shows the product's copy).
     function isValidProductInquiryChatCreate(chatId, data) {
       let productPath = /databases/$(database)/documents/products/$(data.productId);
       return data.productId is string
@@ -3611,8 +3209,6 @@ service cloud.firestore {
           || data.companyName == get(productPath).data.get('companyName', ''));
     }
 
-    // A service inquiry names the company as it names itself and the service
-    // as the catalogue names it.
     function isValidServiceInquiryChatCreate(chatId, data) {
       let linkPath = /databases/$(database)/documents/company_services/$(data.companyServiceId);
       return data.companyServiceId is string
@@ -3629,7 +3225,6 @@ service cloud.firestore {
         && data.get('serviceName', '') == catalogServiceName(get(linkPath).data.serviceId);
     }
 
-    // The role the caller speaks as in this conversation.
     function chatRoleOf(chat) {
       return isChatCustomer(chat) ? 'customer' : 'company';
     }
@@ -3638,10 +3233,6 @@ service cloud.firestore {
       return isChatCustomer(chat) ? 'customerLastReadAt' : 'companyLastReadAt';
     }
 
-    // A participant may (a) record that they have read the conversation
-    // (their own read marker, set to the server time), and/or (b) publish the
-    // message they are creating in the same batch as the conversation's last
-    // message. Nothing else about the conversation can change.
     function isValidChatUpdate(chatId) {
       let data = request.resource.data;
       let changed = data.diff(resource.data).affectedKeys();
@@ -3657,7 +3248,72 @@ service cloud.firestore {
         && changed.hasOnly(messageFields.concat([readKey]))
         && (!changed.hasAny([readKey]) || data[readKey] == request.time)
         && (!changed.hasAny(messageFields)
-          || isLastMessagePublish(chatId, data));
+          || isLastMessagePublish(chatId, data)
+          || (changed.hasOnly(['lastMessageText'])
+            && isLastMessageRevision(chatId, data)));
+    }
+
+    function isValidChatImage(data) {
+      return !data.keys().hasAny(['image', 'imageWidth', 'imageHeight'])
+        || (data.image is bytes
+          && data.image.size() > 0
+          && data.image.size() <= 400000
+          && data.imageWidth is int && data.imageWidth > 0 && data.imageWidth <= 4096
+          && data.imageHeight is int && data.imageHeight > 0 && data.imageHeight <= 4096);
+    }
+
+    function isValidReplyTo(chatId, reply) {
+      return reply is map
+        && reply.keys().hasOnly(['id', 'text', 'senderRole'])
+        && reply.id is string
+        && reply.id.size() > 0
+        && reply.text is string
+        && reply.text.size() <= 200
+        && reply.senderRole in ['customer', 'company']
+        && exists(/databases/$(database)/documents/chats/$(chatId)/messages/$(reply.id));
+    }
+
+    function isMessageRevision(chatId, messageId) {
+      let before = resource.data;
+      let after = request.resource.data;
+      let changed = after.diff(before).affectedKeys();
+      let count = before.get('editCount', 0) + 1;
+      return after.get('editCount', 0) == count
+        && existsAfter(/databases/$(database)/documents/chats/$(chatId)/messages/$(messageId)/history/$(string(count)))
+        && (after.get('deleted', false) == true
+          ? changed.hasOnly(['deleted', 'deletedAt', 'text', 'editCount', 'image', 'imageWidth', 'imageHeight'])
+            && !after.keys().hasAny(['image', 'imageWidth', 'imageHeight'])
+            && after.text == ''
+            && after.deletedAt == request.time
+          : changed.hasOnly(['text', 'editedAt', 'editCount'])
+            && after.text is string
+            && after.text.size() > 0
+            && after.text.size() <= 2000
+            && after.editedAt == request.time
+            && request.time < before.createdAt + duration.value(15, 'm'));
+    }
+
+    function isMessageHistoryWrite(chatId, messageId, revision) {
+      let messagePath = /databases/$(database)/documents/chats/$(chatId)/messages/$(messageId);
+      let before = get(messagePath).data;
+      let after = getAfter(messagePath).data;
+      let entry = request.resource.data;
+      return before.senderId == request.auth.uid
+        && after.get('editCount', 0) == before.get('editCount', 0) + 1
+        && revision == string(after.get('editCount', 0))
+        && entry.keys().hasOnly(['text', 'kind', 'at', 'by'])
+        && entry.text == before.text
+        && entry.kind == (after.get('deleted', false) == true ? 'delete' : 'edit')
+        && entry.at == request.time
+        && entry.by == request.auth.uid;
+    }
+
+    function isLastMessageRevision(chatId, data) {
+      let messagePath = /databases/$(database)/documents/chats/$(chatId)/messages/$(resource.data.get('lastMessageId', ''));
+      return resource.data.get('lastMessageId', '') != ''
+        && getAfter(messagePath).data.senderId == request.auth.uid
+        && getAfter(messagePath).data.get('editCount', 0) == get(messagePath).data.get('editCount', 0) + 1
+        && getAfter(messagePath).data.text == data.lastMessageText;
     }
 
     function isLastMessagePublish(chatId, data) {
@@ -3673,13 +3329,72 @@ service cloud.firestore {
         && getAfter(messagePath).data.text == data.lastMessageText;
     }
 
-    // Conversations are private to their two participants. Platform Admin and
-    // technicians are deliberately NOT granted any access here or to the
-    // messages below.
+    function chatBlockPath(customerId, otherId) {
+      return /databases/$(database)/documents/chat_blocks/$(customerId + '_' + otherId);
+    }
+
+    function isChatWorkOpen(chat) {
+      return chat.get('orderId', null) != null
+        ? !(jobOrder(chat.orderId).orderStatus in ['completed', 'cancelled'])
+        : chat.get('serviceRequestId', null) != null
+          && !(get(/databases/$(database)/documents/service_requests/$(chat.serviceRequestId)).data.status
+            in ['rejected', 'completed', 'cancelled']);
+    }
+
+    function isChatBlocked(chat) {
+      let path = chatBlockPath(chat.customerId, chat.companyId);
+      return exists(path)
+        && (get(path).data.byCustomer == true
+          || (get(path).data.byCompany == true && !isChatWorkOpen(chat)));
+    }
+
+    function isTechChatBlocked(orderId) {
+      let order = techChatWork(orderId);
+      let path = chatBlockPath(order.customerId, order.technicianId);
+      return exists(path) && get(path).data.byCustomer == true;
+    }
+
+    function isValidChatBlockWrite(blockId) {
+      let data = request.resource.data;
+      let byCustomer = resource == null ? false : resource.data.byCustomer;
+      let byCompany = resource == null ? false : resource.data.byCompany;
+      return data.keys().hasOnly(['customerId', 'companyId', 'technicianId', 'byCustomer', 'byCompany', 'updatedAt'])
+        && data.keys().hasAll(['customerId', 'companyId', 'technicianId', 'byCustomer', 'byCompany', 'updatedAt'])
+        && data.customerId is string && data.customerId.size() > 0
+        && data.companyId is string
+        && data.technicianId is string
+        && (data.companyId == '') != (data.technicianId == '')
+        && blockId == data.customerId + '_' + data.companyId + data.technicianId
+        && data.byCustomer is bool
+        && data.byCompany is bool
+        && data.updatedAt == request.time
+        && (data.customerId == request.auth.uid
+          ? data.byCompany == byCompany
+          : data.byCustomer == byCustomer
+            && data.companyId != ''
+            && isCompanyAdminOf(data.companyId));
+    }
+
+    match /chat_blocks/{blockId} {
+      allow get: if isSignedIn()
+        && (resource == null
+          || resource.data.customerId == request.auth.uid
+          || (resource.data.companyId != ''
+            ? isCompanyAdminOf(resource.data.companyId)
+            : isTechnician()
+              && assignedTechnician(resource.data.technicianId).email == signedInUser().email));
+      allow list: if isSignedIn() && accountWipeIsDue(resource.data.customerId);
+      allow create, update: if isSignedIn()
+        && callerIsNotDeactivated()
+        && isValidChatBlockWrite(blockId);
+      allow delete: if isSignedIn() && accountWipeIsDue(resource.data.customerId);
+    }
+
     match /chats/{chatId} {
       allow get, list: if isSignedIn()
         && (resource.data.customerId == request.auth.uid
-          || isCompanyAdminOf(resource.data.companyId));
+          || isCompanyAdminOf(resource.data.companyId)
+          || accountWipeIsDue(resource.data.customerId));
 
       allow create: if isSignedIn()
         && isActiveCustomer()
@@ -3689,26 +3404,32 @@ service cloud.firestore {
         && callerIsNotDeactivated()
         && isValidChatUpdate(chatId);
 
-      allow delete: if false;
+      allow delete: if isSignedIn() && accountWipeIsDue(resource.data.customerId);
 
-      // Text messages. Only the two participants read or write them; a
-      // message is created together with the conversation's last-message
-      // update and can never be edited or deleted.
       match /messages/{messageId} {
         allow get, list: if isSignedIn()
-          && isChatParticipant(chatDoc(chatId));
+          && (isChatParticipant(chatDoc(chatId))
+            || accountWipeIsDue(chatDoc(chatId).customerId));
 
         allow create: if isSignedIn()
           && callerIsNotDeactivated()
           && isChatParticipant(chatDoc(chatId))
+          && !isChatBlocked(chatDoc(chatId))
           && request.resource.data.keys().hasOnly([
             'id',
             'senderId',
             'senderRole',
             'senderName',
             'text',
-            'createdAt'
+            'createdAt',
+            'replyTo',
+            'image',
+            'imageWidth',
+            'imageHeight'
           ])
+          && (!request.resource.data.keys().hasAny(['replyTo'])
+            || isValidReplyTo(chatId, request.resource.data.replyTo))
+          && isValidChatImage(request.resource.data)
           && request.resource.data.id == messageId
           && request.resource.data.senderId == request.auth.uid
           && request.resource.data.senderRole == chatRoleOf(chatDoc(chatId))
@@ -3721,13 +3442,29 @@ service cloud.firestore {
           && getAfter(/databases/$(database)/documents/chats/$(chatId))
             .data.get('lastMessageId', '') == messageId;
 
-        allow update, delete: if false;
+        allow update: if isSignedIn()
+          && callerIsNotDeactivated()
+          && isChatParticipant(chatDoc(chatId))
+          && resource.data.senderId == request.auth.uid
+          && resource.data.get('deleted', false) != true
+          && (request.resource.data.get('deleted', false) == true
+            || !isChatBlocked(chatDoc(chatId)))
+          && isMessageRevision(chatId, messageId);
+
+        allow delete: if isSignedIn() && accountWipeIsDue(chatDoc(chatId).customerId);
+
+        match /history/{revision} {
+          allow get, list: if isSignedIn() && isPlatformAdmin();
+
+          allow create: if isSignedIn()
+            && isMessageHistoryWrite(chatId, messageId, revision);
+
+          allow update: if false;
+          allow delete: if isSignedIn() && accountWipeIsDue(chatDoc(chatId).customerId);
+        }
       }
     }
 
-    // True when [order] is assigned to the signed-in technician's own
-    // technician record (the same test as isMyAssignedOrder, for an order
-    // read with get() instead of being the document being written).
     function isTechnicianOfOrder(order) {
       return isTechnician()
         && order.technicianId is string
@@ -3741,10 +3478,6 @@ service cloud.firestore {
       return get(/databases/$(database)/documents/orders/$(orderId)).data;
     }
 
-    // What the technician writes down about a job (a note, or the remark
-    // left when finishing it). Only the order's company, the technician
-    // assigned to it and Platform Admin can read it: the customer cannot,
-    // which is why it is not a field of the order they can read.
     match /orders/{orderId}/technicianNotes/{noteId} {
       allow get, list: if isSignedIn()
         && (isPlatformAdmin()
@@ -3778,7 +3511,6 @@ service cloud.firestore {
         && request.resource.data.text.size() <= 500
         && request.resource.data.createdAt == request.time;
 
-      // A technician may take back their own note.
       allow delete: if isSignedIn()
         && resource.data.authorId == request.auth.uid
         && isTechnicianOfOrder(jobOrder(orderId));
@@ -3786,10 +3518,6 @@ service cloud.firestore {
       allow update: if false;
     }
 
-    // The conversation between a job's technician and its company: one per
-    // order, with the order's id. The customer, other technicians and
-    // Platform Admin have no access to it (the customer's own conversation
-    // with the company is `chats/{orderId}`, a different document).
     function isJobChatParticipant(orderId) {
       let order = jobOrder(orderId);
       return isCompanyAdminOf(order.companyId) || isTechnicianOfOrder(order);
@@ -3821,7 +3549,6 @@ service cloud.firestore {
     match /jobChats/{chatId} {
       allow get: if isSignedIn() && isJobChatParticipant(chatId);
 
-      // Written together with its first message.
       allow create: if isSignedIn()
         && callerIsNotDeactivated()
         && isJobChatParticipant(chatId)
@@ -3865,7 +3592,6 @@ service cloud.firestore {
           'companyLastReadAt',
           'technicianLastReadAt'
         ])
-        // Only the signed-in side's own read marker moves, and only to now.
         && (!request.resource.data.diff(resource.data).affectedKeys()
               .hasAny(['companyLastReadAt', 'technicianLastReadAt'])
           || (request.resource.data.diff(resource.data).affectedKeys()
@@ -3908,28 +3634,37 @@ service cloud.firestore {
       }
     }
 
-    // The conversation between an order's customer and the technician the
-    // company sent for it (2026-11-14): one per order, with the order's id.
-    // The two of them write in it from the assignment until the order is
-    // completed or cancelled; after that it stays readable. Only the order's
-    // technician now takes part: a technician the job was taken from loses
-    // it, and the new one sees what was said. The order's company admins
-    // read it (they answer for the job) but never write in it. Platform Admin
-    // has no access, as with the other conversations. No phone number is in
-    // it: the customer talks to the technician without learning their number.
+    function isServiceTechChat(chatId) {
+      return chatId.matches('svc__[^_]+__[^_]+');
+    }
+
+    function techChatWork(chatId) {
+      return isServiceTechChat(chatId)
+        ? notificationServiceRequest(chatId.split('__')[1])
+        : jobOrder(chatId);
+    }
+
+    function isTechChatTechnician(chatId, work) {
+      return !isServiceTechChat(chatId)
+        || work.technicianId == chatId.split('__')[2];
+    }
+
     function isCustomerTechChatWriter(orderId) {
-      let order = jobOrder(orderId);
+      let order = techChatWork(orderId);
       return order.technicianId is string
         && order.technicianId.size() > 0
+        && isTechChatTechnician(orderId, order)
         && (order.customerId == request.auth.uid || isTechnicianOfOrder(order));
     }
 
     function isCustomerTechChatOpen(orderId) {
-      return !(jobOrder(orderId).orderStatus in ['completed', 'cancelled']);
+      return isServiceTechChat(orderId)
+        ? techChatWork(orderId).status in ['accepted', 'in_progress']
+        : !(jobOrder(orderId).orderStatus in ['completed', 'cancelled']);
     }
 
     function customerTechChatRoleOf(orderId) {
-      return jobOrder(orderId).customerId == request.auth.uid
+      return techChatWork(orderId).customerId == request.auth.uid
         ? 'customer'
         : 'technician';
     }
@@ -3947,7 +3682,13 @@ service cloud.firestore {
     function isCustomerTechChatReader(chat, orderId) {
       return chat.customerId == request.auth.uid
         || isCompanyAdminOf(chat.companyId)
-        || isTechnicianOfOrder(jobOrder(orderId));
+        || (isTechnicianOfOrder(techChatWork(orderId))
+          && isTechChatTechnician(orderId, techChatWork(orderId)));
+    }
+
+    function isTechChatPartyOfWork(chatId) {
+      return isCustomerTechChatWriter(chatId)
+        || isCompanyAdminOf(techChatWork(chatId).companyId);
     }
 
     function isCustomerTechChatPublish(chatId, data) {
@@ -3966,21 +3707,23 @@ service cloud.firestore {
 
     match /customerTechChats/{chatId} {
       allow get: if isSignedIn()
-        && isCustomerTechChatReader(resource.data, chatId);
+        && (resource == null
+          ? isTechChatPartyOfWork(chatId)
+          : isCustomerTechChatReader(resource.data, chatId));
 
-      // The customer's own list, and the company's (no technician list: a
-      // technician opens each job's conversation from the job).
       allow list: if isSignedIn()
         && (resource.data.customerId == request.auth.uid
-          || isCompanyAdminOf(resource.data.companyId));
+          || isCompanyAdminOf(resource.data.companyId)
+          || accountWipeIsDue(resource.data.customerId));
 
-      // Written together with its first message.
       allow create: if isSignedIn()
         && callerIsNotDeactivated()
         && isCustomerTechChatWriter(chatId)
         && request.resource.data.keys().hasOnly([
           'id',
           'orderId',
+          'serviceRequestId',
+          'technicianId',
           'companyId',
           'customerId',
           'productName',
@@ -3995,15 +3738,19 @@ service cloud.firestore {
         ])
         && request.resource.data.id == chatId
         && request.resource.data.orderId == chatId
-        && request.resource.data.companyId == jobOrder(chatId).companyId
-        && request.resource.data.customerId == jobOrder(chatId).customerId
-        && request.resource.data.productName == jobOrder(chatId).productName
+        && (isServiceTechChat(chatId)
+          ? request.resource.data.serviceRequestId == chatId.split('__')[1]
+            && request.resource.data.technicianId == chatId.split('__')[2]
+          : !request.resource.data.keys().hasAny(['serviceRequestId', 'technicianId']))
+        && request.resource.data.companyId == techChatWork(chatId).companyId
+        && request.resource.data.customerId == techChatWork(chatId).customerId
+        && request.resource.data.productName == (isServiceTechChat(chatId)
+          ? techChatWork(chatId).serviceName
+          : techChatWork(chatId).productName)
         && request.resource.data.createdAt == request.time
         && isCustomerTechChatPublish(chatId, request.resource.data)
         && request.resource.data[customerTechChatReadKey(chatId)] == request.time;
 
-      // A new last message (while the order is open), or the signed-in
-      // side's own read marker moved to now (also once it is closed).
       allow update: if isSignedIn()
         && callerIsNotDeactivated()
         && isCustomerTechChatWriter(chatId)
@@ -4027,16 +3774,20 @@ service cloud.firestore {
                 'lastMessageSenderRole', 'updatedAt'])
           || isCustomerTechChatPublish(chatId, request.resource.data));
 
-      allow delete: if false;
+      allow delete: if isSignedIn() && accountWipeIsDue(resource.data.customerId);
 
       match /messages/{messageId} {
         allow get, list: if isSignedIn()
-          && isCustomerTechChatReader(customerTechChatDoc(chatId), chatId);
+          && (exists(/databases/$(database)/documents/customerTechChats/$(chatId))
+            ? (isCustomerTechChatReader(customerTechChatDoc(chatId), chatId)
+              || accountWipeIsDue(customerTechChatDoc(chatId).customerId))
+            : isTechChatPartyOfWork(chatId));
 
         allow create: if isSignedIn()
           && callerIsNotDeactivated()
           && isCustomerTechChatWriter(chatId)
           && isCustomerTechChatOpen(chatId)
+          && !isTechChatBlocked(chatId)
           && request.resource.data.keys().hasOnly([
             'id',
             'senderId',
@@ -4057,8 +3808,22 @@ service cloud.firestore {
           && getAfter(/databases/$(database)/documents/customerTechChats/$(chatId))
             .data.get('lastMessageId', '') == messageId;
 
-        allow update, delete: if false;
+        allow update: if false;
+        allow delete: if isSignedIn() && accountWipeIsDue(customerTechChatDoc(chatId).customerId);
       }
+    }
+
+    function isOrderWipe() {
+      let data = request.resource.data;
+      return data.diff(resource.data).affectedKeys().hasOnly(
+          ['customerName', 'contactPhone', 'deliveryAddress', 'deliveryLatitude',
+            'deliveryLongitude', 'receiptFileName'])
+        && data.customerName == ''
+        && data.contactPhone == ''
+        && data.deliveryAddress == ''
+        && !data.keys().hasAny(['deliveryLatitude', 'deliveryLongitude', 'receiptFileName'])
+        && resource.data.orderStatus in ['completed', 'cancelled']
+        && accountWipeIsDue(resource.data.customerId);
     }
 
     match /orders/{orderId} {
@@ -4074,16 +3839,6 @@ service cloud.firestore {
           || isCompanyAdminOf(resource.data.companyId)
           || isMyAssignedOrder());
 
-      // Only an active customer places an order: an account with a profile
-      // whose role is customer and which is not deactivated, signed in with a
-      // verified e-mail address. A company admin, a technician, Platform
-      // Admin (read-only on orders) and a signed-in account with no profile,
-      // or no role, cannot. A new order goes only to an existing, active
-      // company, for a real product of that same company that could be bought
-      // right now, named and priced from the product. It is written together
-      // with its payment receipt and one step of the customer's order quota,
-      // and it takes no stock: the stock is taken when the company confirms
-      // the payment.
       allow create: if isSignedIn()
         && isActiveCustomer()
         && request.auth.token.email_verified == true
@@ -4109,23 +3864,15 @@ service cloud.firestore {
           || isCompanyPaymentConfirmation(orderId)
           || isCompanyRefundMark()
           || isCustomerReceiptAttachment(orderId)
-          || isTechnicianOrderStatusUpdate());
+          || isCustomerCancelRequest()
+          || isCustomerPreferredVisit()
+          || isCompanyCancelRequestDecline()
+          || isTechnicianOrderStatusUpdate()
+          || isOrderWipe());
 
-      // Order history is permanent: nobody, including Platform Admin and a
-      // company cascade delete, can ever delete an order.
       allow delete: if false;
     }
 
-    // At most 10 orders per customer in ANY 24 hours, against spam (it does
-    // not protect stock: an order takes none). The customer's quota document
-    // keeps the times of their last ten orders in ten slots, t0..t9,
-    // written in turn; `next` is the slot the next order writes, and it always
-    // holds the oldest of the ten. A new order is allowed only when that slot
-    // is still empty or at least 24 hours old, and it must write the server's
-    // time there and move `next` on, in the same write as the order. Orders
-    // cancelled later still count. (serverTimestamp cannot be used inside an
-    // array, hence ten fields rather than a list.) Keep the limit in step with
-    // OrderQuota.ordersPerDay in the app.
     function orderCountsAgainstQuota(orderId) {
       let quotaPath = /databases/$(database)/documents/order_quota/$(request.auth.uid);
       let after = getAfter(quotaPath).data;
@@ -4149,10 +3896,6 @@ service cloud.firestore {
         && after.diff(before).affectedKeys().hasOnly([slot, 'next', 'lastOrderId']);
     }
 
-    // The quota document is only ever written together with a brand-new order
-    // of its owner, whose own create rule checks the step
-    // (orderCountsAgainstQuota). It can never be deleted, and never be edited
-    // on its own.
     function isOrderQuotaWrite(uid) {
       let data = request.resource.data;
       let orderPath = /databases/$(database)/documents/orders/$(data.lastOrderId);
@@ -4174,13 +3917,6 @@ service cloud.firestore {
       allow delete: if false;
     }
 
-    // Payment receipts: ONE immutable compressed JPEG per order, stored as a
-    // Firestore `bytes` field (no Firebase Storage). The receipt is kept apart
-    // from the order on purpose: order listings never download the image, and a
-    // technician, who may read an assigned order, can never read its receipt.
-    // Readable ONLY by the order's customer, the owning company's admin and
-    // Platform Admin. There is no listing, no update and no delete for anyone,
-    // so a company cascade delete can never remove a receipt either.
     function isValidReceiptCreate(orderId) {
       let data = request.resource.data;
       let orderPath = /databases/$(database)/documents/orders/$(orderId);
@@ -4204,9 +3940,6 @@ service cloud.firestore {
         && data.width is int && data.width > 0 && data.width <= 4096
         && data.height is int && data.height > 0 && data.height <= 4096
         && data.createdAt == request.time
-        // The order must exist once this write (or batch/transaction) is
-        // applied, belong to the same customer and company, and still be
-        // waiting for payment verification.
         && existsAfter(orderPath)
         && getAfter(orderPath).data.customerId == request.auth.uid
         && getAfter(orderPath).data.companyId == data.companyId
@@ -4214,10 +3947,6 @@ service cloud.firestore {
         && getAfter(orderPath).data.orderStatus != 'cancelled';
     }
 
-    // Who may read the receipt of this order when it does not exist (an order
-    // placed before receipts were stored): only the same three parties, judged
-    // by the ORDER. That way a legitimate reader gets a clean "not found"
-    // instead of a permission error, and nobody else learns anything.
     function isReceiptOrderParty(orderId) {
       let orderPath = /databases/$(database)/documents/orders/$(orderId);
       return exists(orderPath)
@@ -4238,14 +3967,61 @@ service cloud.firestore {
         && !isPlatformAdmin()
         && callerIsNotDeactivated()
         && isValidReceiptCreate(orderId);
-      allow update, delete: if false;
+      allow update: if false;
+      allow delete: if isSignedIn() && accountWipeIsDue(resource.data.customerId);
     }
 
-    // A company's registration: its commercial registration / licence number
-    // and a compressed JPEG of the document, as bytes (no Cloud Storage on
-    // this plan). Platform Admin only - never the company, customers or staff.
-    // Written with the company when it is added, or later from its page; the
-    // company must exist once the write is applied. Deleted with the company.
+    function isValidServiceReceiptWrite(requestId) {
+      let data = request.resource.data;
+      let requestPath = /databases/$(database)/documents/service_requests/$(requestId);
+      return data.keys().hasOnly([
+          'requestId', 'customerId', 'companyId', 'fileName', 'contentType',
+          'image', 'sizeBytes', 'width', 'height', 'createdAt'
+        ])
+        && data.requestId == requestId
+        && data.customerId == request.auth.uid
+        && data.fileName is string
+        && data.fileName.size() > 0
+        && data.fileName.size() <= 100
+        && data.contentType == 'image/jpeg'
+        && data.image is bytes
+        && data.image.size() > 0
+        && data.image.size() <= 700000
+        && data.sizeBytes is int
+        && data.sizeBytes == data.image.size()
+        && data.width is int && data.width > 0 && data.width <= 4096
+        && data.height is int && data.height > 0 && data.height <= 4096
+        && data.createdAt == request.time
+        && exists(requestPath)
+        && get(requestPath).data.customerId == request.auth.uid
+        && get(requestPath).data.companyId == data.companyId
+        && isServicePaymentOpen(get(requestPath).data)
+        && getAfter(requestPath).data.paymentStatus == 'submitted';
+    }
+
+    function isServiceReceiptParty(requestId) {
+      let requestPath = /databases/$(database)/documents/service_requests/$(requestId);
+      return exists(requestPath)
+        && (get(requestPath).data.customerId == request.auth.uid
+          || isCompanyAdminOf(get(requestPath).data.companyId)
+          || isPlatformAdmin());
+    }
+
+    match /service_receipts/{requestId} {
+      allow get: if isSignedIn()
+        && (resource == null
+          ? isServiceReceiptParty(requestId)
+          : (resource.data.customerId == request.auth.uid
+            || isCompanyAdminOf(resource.data.companyId)
+            || isPlatformAdmin()));
+      allow list: if false;
+      allow create, update: if isSignedIn()
+        && !isPlatformAdmin()
+        && callerIsNotDeactivated()
+        && isValidServiceReceiptWrite(requestId);
+      allow delete: if isSignedIn() && accountWipeIsDue(resource.data.customerId);
+    }
+
     function isValidCompanyDocumentWrite(companyId) {
       let data = request.resource.data;
       return data.keys().hasOnly([
@@ -4265,7 +4041,6 @@ service cloud.firestore {
         && data.image.size() <= 700000
         && data.sizeBytes is int
         && data.sizeBytes == data.image.size()
-        // A PDF is stored exactly as picked, so it carries no pixel size.
         && (data.contentType == 'application/pdf'
           ? !('width' in data) && !('height' in data)
           : (data.width is int && data.width > 0 && data.width <= 4096
@@ -4282,20 +4057,6 @@ service cloud.firestore {
       allow delete: if isPlatformAdmin() && companyIsGoneAfter(companyId);
     }
 
-    // ── Ratings ────────────────────────────────────────────────────────────
-    // A customer rates a completed order (its product) or a completed service
-    // request (the company's service) once: one to five stars, optional quick
-    // tags and a comment. The review has the same id as the order or request,
-    // and the same stars also count for the company.
-    //
-    // Averages live in `ratings/{key}` (key = company_<id>, product_<id> or
-    // service_<companyServiceId>) as a running star sum and count. There is no
-    // server, so the batch that writes a review also moves its two ratings,
-    // and each side checks the other: a review write must carry the ratings
-    // writes, and a ratings write must come with the review write behind it.
-
-    // A review never names its customer: everyone reads it, visitors too. Its
-    // customer is the one who owns the order or request with the review's id.
     function ownsReviewSource(reviewId, review) {
       return review.get('sourceType', 'order') == 'service_request'
         ? get(/databases/$(database)/documents/service_requests/$(reviewId))
@@ -4304,7 +4065,6 @@ service cloud.firestore {
             .data.get('customerId', '') == request.auth.uid;
     }
 
-    // How long after rating a customer may still change it.
     function reviewEditWindowOpen(review) {
       return request.time < review.createdAt + duration.value(7, 'd');
     }
@@ -4320,8 +4080,6 @@ service cloud.firestore {
         && data.comment.size() <= 500;
     }
 
-    // The caller's own order or request with this id, completed, for the
-    // same company and product / company service.
     function reviewSourceMatches(reviewId, data) {
       return data.sourceType == 'order'
         ? (data.targetType == 'product'
@@ -4329,7 +4087,6 @@ service cloud.firestore {
           && get(/databases/$(database)/documents/orders/$(reviewId)).data.companyId == data.companyId
           && get(/databases/$(database)/documents/orders/$(reviewId)).data.productId == data.targetId
           && get(/databases/$(database)/documents/orders/$(reviewId)).data.orderStatus == 'completed'
-          // Everyone reads a review: the names it shows are the order's own.
           && get(/databases/$(database)/documents/orders/$(reviewId)).data.get('companyName', '') == data.companyName
           && get(/databases/$(database)/documents/orders/$(reviewId)).data.get('productName', '') == data.targetName)
         : (data.sourceType == 'service_request'
@@ -4342,14 +4099,11 @@ service cloud.firestore {
           && get(/databases/$(database)/documents/service_requests/$(reviewId)).data.get('serviceName', '') == data.targetName);
     }
 
-    // The ratings doc [key] was written in this same request, naming this
-    // review (its own rule checks the numbers).
     function ratingsWrittenFor(reviewId, key) {
       let after = getAfter(/databases/$(database)/documents/ratings/$(key)).data;
       return after.lastReviewId == reviewId && after.updatedAt == request.time;
     }
 
-    // Both averages the review counts in move with it.
     function reviewMovesRatings(reviewId, data) {
       return ratingsWrittenFor(reviewId, 'company_' + data.companyId)
         && ratingsWrittenFor(reviewId, data.targetType + '_' + data.targetId);
@@ -4382,8 +4136,6 @@ service cloud.firestore {
         && reviewMovesRatings(reviewId, data);
     }
 
-    // Its customer changes the stars, tags or comment for a while after
-    // rating, unless Platform Admin has hidden it.
     function isCustomerReviewEdit(reviewId) {
       let data = request.resource.data;
       return ownsReviewSource(reviewId, resource.data)
@@ -4396,7 +4148,13 @@ service cloud.firestore {
         && (data.stars == resource.data.stars || reviewMovesRatings(reviewId, data));
     }
 
-    // The company answers with one reply, which it may reword.
+    function isCustomerReviewNameRemoval(reviewId) {
+      let data = request.resource.data;
+      return data.diff(resource.data).affectedKeys().hasOnly(['authorName'])
+        && data.authorName == ''
+        && ownsReviewSource(reviewId, resource.data);
+    }
+
     function isCompanyReviewReply() {
       let data = request.resource.data;
       return isCompanyAdminOf(resource.data.companyId)
@@ -4407,8 +4165,6 @@ service cloud.firestore {
         && data.replyAt == request.time;
     }
 
-    // Platform Admin hides an abusive review (it leaves the averages) or
-    // shows it again.
     function isPlatformAdminReviewModeration(reviewId) {
       let data = request.resource.data;
       return isPlatformAdmin()
@@ -4419,9 +4175,6 @@ service cloud.firestore {
     }
 
     match /reviews/{reviewId} {
-      // Everyone reads the visible ones, signed-out visitors too; a hidden one
-      // only its customer, its company and Platform Admin. A missing one reads
-      // as missing, so a customer can ask whether they rated an order yet.
       allow get: if (resource != null && resource.data.hidden == false)
         || (isSignedIn()
           && (resource == null
@@ -4438,6 +4191,7 @@ service cloud.firestore {
 
       allow update: if isSignedIn()
         && (isCustomerReviewEdit(reviewId)
+          || isCustomerReviewNameRemoval(reviewId)
           || isCompanyReviewReply()
           || isPlatformAdminReviewModeration(reviewId));
 
@@ -4445,9 +4199,6 @@ service cloud.firestore {
         && companyIsGoneAfter(resource.data.get('companyId', ''));
     }
 
-    // One running average. The review named by lastReviewId was written in
-    // the same request and explains the change exactly: a new review, its
-    // customer changing the stars, or Platform Admin hiding / showing it.
     function isValidRatingsWrite(key) {
       let before = resource == null ? {} : resource.data;
       let data = request.resource.data;

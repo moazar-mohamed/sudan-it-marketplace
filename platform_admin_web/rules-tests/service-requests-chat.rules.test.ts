@@ -391,10 +391,12 @@ describe('service_requests: status lifecycle', () => {
       updateDoc(doc(ctx.firestore(), 'service_requests', 'r1'), { status }),
     );
 
-  it('the customer may cancel only while pending', async () => {
+  it('the customer may cancel until the work begins', async () => {
     await assertFails(setStatus('cust1', 'accepted'));
     await assertSucceeds(setStatus('cust1', 'cancelled'));
     await force('accepted');
+    await assertSucceeds(setStatus('cust1', 'cancelled'));
+    await force('in_progress');
     await assertFails(setStatus('cust1', 'cancelled'));
   });
 

@@ -73,6 +73,24 @@ List<Product> productsOfActiveCompanies(
   ];
 }
 
+/// Whether a product's company serves the customer's chosen city, or null when
+/// no city is chosen (then no product comes first).
+final productServesCityProvider = Provider<bool Function(Product)?>((ref) {
+  final cityId = ref.watch(cityFilterProvider);
+  final companies = ref.watch(firestoreCompaniesStreamProvider).asData?.value;
+  if (cityId == null || companies == null) return null;
+  final serving = {
+    for (final company in companies)
+      if (company.isActive && company.servesCity(cityId)) company.id,
+  };
+  return (product) {
+    final companyId = product.companyId;
+    return companyId == null ||
+        companyId.isEmpty ||
+        serving.contains(companyId);
+  };
+});
+
 /// Drops products with no units left. The marketplace query already filters
 /// on the server; this keeps the rule in one testable place and covers any
 /// stale or cached snapshot.

@@ -99,7 +99,7 @@ describe('the redesigned menu (v2)', () => {
   it('keeps the settings pages together under Settings, with the trash among them', () => {
     show('/trash');
     const group = within(sidebar()).getByRole('group', { name: 'Settings sections' });
-    expect(labels(group.querySelectorAll('a'))).toEqual(['Notices and maintenance', 'Cities', 'Terms and conditions', 'Admins', 'Activity log', 'Trash']);
+    expect(labels(group.querySelectorAll('a'))).toEqual(['Notices and maintenance', 'Broadcast', 'Cities', 'Terms and conditions', 'Admins', 'Activity log', 'Trash']);
     expect(group.querySelector('.v2-sublink--active')?.textContent).toBe('Trash');
   });
 

@@ -5,6 +5,8 @@ import { attentionCounts, sumCounts } from '../data/attention';
 import { useCompanyApplications, useNewReports } from '../data/hooks';
 import { prefetchAllPages, prefetchPath } from '../data/prefetch';
 import { useCitiesSync } from '../data/useCitiesSync';
+import { wipeDueAccounts } from '../data/wipeDeleted';
+import { db } from '../firebase';
 import { DashboardProvider } from '../data/DashboardProvider';
 import { useDashboard } from '../data/useDashboard';
 import { listenForPushOpens, refreshPush } from '../data/webPush';
@@ -77,6 +79,12 @@ function Shell() {
   const uid = state.status === 'authorized' ? state.profile.uid : null;
   useEffect(() => {
     if (uid) void refreshPush(uid);
+  }, [uid]);
+  // Accounts deleted 90 days ago: what they left behind goes, once the panel has settled.
+  useEffect(() => {
+    if (!uid) return undefined;
+    const timer = setTimeout(() => void wipeDueAccounts(db).catch(() => undefined), 8000);
+    return () => clearTimeout(timer);
   }, [uid]);
   // Reaching a link with the pointer or the keyboard starts reading what its section shows.
   const prepare = useCallback((e: React.SyntheticEvent) => {

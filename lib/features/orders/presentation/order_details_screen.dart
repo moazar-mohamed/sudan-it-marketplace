@@ -19,6 +19,7 @@ import '../domain/entities/order_entity.dart';
 import 'order_chat_actions.dart';
 import 'orders_providers.dart';
 import 'widgets/order_cancelled_note.dart';
+import 'widgets/order_cancel_request.dart';
 import 'widgets/order_location_widgets.dart';
 import 'order_labels.dart';
 import '../../customer_dashboard/presentation/site/site_detail_parts.dart';
@@ -26,6 +27,7 @@ import '../../customer_dashboard/presentation/site/site_look.dart';
 import '../../customer_dashboard/presentation/site/site_orders.dart';
 import '../../../core/localization/l10n_extension.dart';
 import 'widgets/receipt_viewer.dart';
+import 'widgets/order_visit.dart';
 
 class OrderDetailsScreen extends ConsumerWidget {
   const OrderDetailsScreen({
@@ -73,6 +75,18 @@ class OrderDetailsScreen extends ConsumerWidget {
                 // Processing -> Out for delivery -> Completed.
                 _buildStatusFlowCard(context),
                 gap,
+
+                // The technician's visit for an installation.
+                if (order.installationSelected && !order.isCancelled) ...[
+                  CustomerVisitCard(order: order),
+                  gap,
+                ],
+
+                // While Processing: ask the company to cancel, or see the answer.
+                if (order.orderStatus == OrderStatus.processing) ...[
+                  CustomerCancelRequestCard(order: order),
+                  gap,
+                ],
 
                 // Once delivered, the customer rates it (or sees their rating).
                 if (order.orderStatus == OrderStatus.completed) ...[
@@ -161,7 +175,8 @@ class OrderDetailsScreen extends ConsumerWidget {
                         ),
                         valueColor: context.colors.textBrand,
                       ),
-                    if (order.deliveryMethod == DeliveryMethod.delivery)
+                    if (order.deliveryMethod == DeliveryMethod.delivery &&
+                        order.deliveryFee > 0)
                       KeyValueRow(
                         label: l10n.orderDeliveryFee,
                         value: sitePrice(context, order.deliveryFee),
@@ -232,7 +247,8 @@ class OrderDetailsScreen extends ConsumerWidget {
                           l10n.orderInstallationFee,
                           '+${sitePrice(context, order.installationFee)}',
                         ),
-                      if (order.deliveryMethod == DeliveryMethod.delivery)
+                      if (order.deliveryMethod == DeliveryMethod.delivery &&
+                          order.deliveryFee > 0)
                         (
                           l10n.orderDeliveryFee,
                           sitePrice(context, order.deliveryFee),

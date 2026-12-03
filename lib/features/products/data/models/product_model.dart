@@ -32,7 +32,9 @@ class ProductModel {
       imageUrl: mainImage,
       imageUrls: images.isNotEmpty
           ? images
-          : (mainImage != null && mainImage.trim().isNotEmpty ? [mainImage.trim()] : const []),
+          : (mainImage != null && mainImage.trim().isNotEmpty
+                ? [mainImage.trim()]
+                : const []),
       companyId: map['companyId'] as String?,
       companyName: map['companyName'] as String?,
       categoryId: map['categoryId'] as String?,
@@ -60,6 +62,15 @@ class ProductModel {
       offerPriceUsd: _positive(map['offerPriceUsd']),
       installationPriceUsd: _positive(map['installationPriceUsd']),
       usdRateApplied: _positive(map['usdRateApplied']),
+      condition: Product.conditions.contains(map['condition'])
+          ? map['condition'] as String
+          : 'new',
+      warrantyMonths:
+          map['warrantyMonths'] is int &&
+              (map['warrantyMonths'] as int) > 0 &&
+              (map['warrantyMonths'] as int) <= 120
+          ? map['warrantyMonths'] as int
+          : 0,
     );
   }
 
@@ -109,9 +120,13 @@ class ProductModel {
           : product.offerPriceUsd,
       'installationPriceUsd':
           product.isInstallationAvailable && product.priceUsd != null
-              ? product.installationPriceUsd
-              : null,
-      'usdRateApplied': product.priceUsd == null ? null : product.usdRateApplied,
+          ? product.installationPriceUsd
+          : null,
+      'usdRateApplied': product.priceUsd == null
+          ? null
+          : product.usdRateApplied,
+      'condition': product.condition,
+      'warrantyMonths': product.warrantyMonths,
     };
   }
 }

@@ -101,6 +101,8 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Start a conversation'), findsOneWidget);
+      await tester.ensureVisible(find.text('Start a conversation'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Start a conversation'));
       await tester.pumpAndSettle();
 
@@ -122,6 +124,8 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Open chat'), findsOneWidget);
+      await tester.ensureVisible(find.text('Open chat'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Open chat'));
       await tester.pumpAndSettle();
 
@@ -159,6 +163,8 @@ void main() {
       );
       await tester.ensureVisible(find.text('Start a conversation'));
       await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Start a conversation'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Start a conversation'));
       await tester.pumpAndSettle();
 
@@ -176,6 +182,8 @@ void main() {
         300,
         scrollable: find.byType(Scrollable).first,
       );
+      await tester.ensureVisible(find.text('Open chat'));
+      await tester.pumpAndSettle();
       await tester.ensureVisible(find.text('Open chat'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Open chat'));

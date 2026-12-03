@@ -4,6 +4,7 @@ import { useCompanyData } from '../data/CompanyData';
 import { ago } from '../data/format';
 import { chatSubject, isUnreadChat } from '../data/inbox';
 import { ChatPanel } from '../ui/ChatPanel';
+import { ChatItemCard } from '../ui/ChatItemCard';
 import { Chip, Empty, Loading, PageHeader } from '../ui/kit';
 import { t } from '../i18n';
 
@@ -38,7 +39,7 @@ export function ChatsPage() {
                   <span className="av">{(c.customerName || t('ع')).slice(0, 1)}</span>
                   <div className="grow" style={{ minWidth: 0 }}>
                     <div className={unread ? 'b' : ''}>{c.customerName || t('عميل')}</div>
-                    <div className="sub ellipsis">{chatSubject(c)} · {c.lastMessageText}</div>
+                    <div className="sub ellipsis">{[chatSubject(c), c.lastMessageText || (c.lastMessageAt ? t('حُذفت هذه الرسالة') : '')].filter(Boolean).join(' · ')}</div>
                   </div>
                   <div style={{ textAlign: 'end' }}>
                     <div className="sub">{ago(c.lastMessageAt)}</div>
@@ -51,7 +52,8 @@ export function ChatsPage() {
           <div className="stack t">
             {selected ? (
               <>
-                <ChatPanel chatId={selected.id} senderName={senderName} title={`${selected.customerName || t('عميل')} · ${chatSubject(selected)}`} />
+                <ChatItemCard chat={selected} />
+                <ChatPanel key={selected.id} chatId={selected.id} senderName={senderName} lastReadAt={selected.companyLastReadAt} customerName={selected.customerName} title={[selected.customerName || t('عميل'), chatSubject(selected)].filter(Boolean).join(' · ')} />
                 {selected.orderId && <Link to={`/orders/${selected.orderId}`} className="btn">{t('فتح الطلب')}</Link>}
               </>
             ) : (

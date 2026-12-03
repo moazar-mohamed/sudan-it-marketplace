@@ -15,8 +15,19 @@ export const REPORT_REASONS = [
   { value: 'other', label: t('أخرى') },
 ] as const;
 
-export const reportReasonLabel = (reason: string): string =>
-  REPORT_REASONS.find((r) => r.value === reason)?.label ?? t('أخرى');
+/** Why a chat message is reported (a report of a message uses only these). */
+export const CHAT_REPORT_REASONS = [
+  { value: 'chat_abuse', label: t('إساءة') },
+  { value: 'chat_fraud', label: t('احتيال') },
+  { value: 'chat_spam', label: t('إزعاج') },
+  { value: 'chat_other', label: t('أخرى') },
+] as const;
+
+export const reportReasonLabel = (reason: string): string => {
+  const chat = CHAT_REPORT_REASONS.find((r) => r.value === reason);
+  if (chat) return t('رسالة في محادثة: {0}', chat.label);
+  return REPORT_REASONS.find((r) => r.value === reason)?.label ?? t('أخرى');
+};
 
 export const REPORT_STATUS: Record<string, { label: string; tone: string }> = {
   new: { label: t('تم الاستلام'), tone: 'warn' },
@@ -36,6 +47,8 @@ export interface ReportDraft {
   subject: string;
   details: string;
   orderRef: string;
+  /** The chat message the report is about (its text copied as it is now). */
+  chatRef?: { chatId: string; messageId: string; text: string; senderRole: 'customer' | 'company' | 'technician' };
 }
 
 export class ReportLimitReached extends Error {}
@@ -74,6 +87,7 @@ export async function submitReport(profile: UserProfile, draft: ReportDraft): Pr
     subject: draft.subject.trim(),
     details: draft.details.trim(),
     ...(orderRef ? { orderRef } : {}),
+    ...(draft.chatRef ? { chatRef: draft.chatRef } : {}),
     status: 'new',
     resolution: '',
     createdAt: serverTimestamp(),

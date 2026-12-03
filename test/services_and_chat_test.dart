@@ -153,6 +153,8 @@ class _FakeChats extends Fake implements ChatsRepository {
     required ChatParticipantRole senderRole,
     required String senderName,
     required String text,
+    ChatReply? replyTo,
+    ChatImage? image,
   }) async {
     sent.add(text.trim());
     sentRoles.add(senderRole);
@@ -332,6 +334,10 @@ void main() {
       expect(_request().canCustomerCancel, isTrue);
       expect(
         _request(status: ServiceRequestStatus.accepted).canCustomerCancel,
+        isTrue,
+      );
+      expect(
+        _request(status: ServiceRequestStatus.inProgress).canCustomerCancel,
         isFalse,
       );
     });

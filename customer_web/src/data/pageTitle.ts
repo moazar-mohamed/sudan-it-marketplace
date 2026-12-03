@@ -10,7 +10,7 @@ const COUNT = /^\(\d+\+?\)\s*/;
 export function pageTitle(page: string | null | undefined): string {
   const site = t('سوق السودان للتقنية');
   const name = page?.trim();
-  return name ? `${name} | ${site}` : `${site} | SICTM`;
+  return name ? `${name} | ${site}` : `${site} SICTM – ${t('أجهزة وخدمات تقنية في السودان')}`;
 }
 
 /** [title] with the "(3) " waiting-count of [current] kept in front. */

@@ -72,6 +72,13 @@ class FirestoreReportsRepository implements ReportsRepository {
       'subject': draft.subject.trim(),
       'details': draft.details.trim(),
       if (orderRef.isNotEmpty) 'orderRef': orderRef,
+      if (draft.chatRef != null)
+        'chatRef': {
+          'chatId': draft.chatRef!.chatId,
+          'messageId': draft.chatRef!.messageId,
+          'text': draft.chatRef!.text,
+          'senderRole': draft.chatRef!.senderRole,
+        },
       'status': ReportStatus.newReport.value,
       'resolution': '',
       'createdAt': FieldValue.serverTimestamp(),

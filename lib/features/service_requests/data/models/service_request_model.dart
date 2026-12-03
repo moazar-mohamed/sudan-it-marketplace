@@ -1,5 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
+import '../../../orders/domain/entities/visit_slot.dart';
 import '../../domain/entities/service_request.dart';
 
 /// Firestore mapping of `service_requests/{id}`.
@@ -33,6 +34,15 @@ class ServiceRequestModel {
       // A just-written server timestamp is null until the server confirms it.
       createdAt: _date(data['createdAt']) ?? DateTime.now(),
       updatedAt: _date(data['updatedAt']),
+      preferredVisit: VisitSlot.fromMap(data['preferredVisit']),
+      visit: VisitSlot.fromMap(data['visit']),
+      agreedPrice: data['agreedPrice'] is num
+          ? (data['agreedPrice'] as num).toDouble()
+          : null,
+      paymentTiming: ServicePaymentTiming.fromValue(data['paymentTiming']),
+      paymentStatus: ServicePaymentStatus.fromValue(data['paymentStatus']),
+      technicianId: data['technicianId'] as String?,
+      technicianName: data['technicianName'] as String? ?? '',
     );
   }
 
@@ -58,6 +68,8 @@ class ServiceRequestModel {
       // as the customer's own.
       if (request.cityId != null) 'cityId': request.cityId,
       'contactPhone': request.contactPhone.trim(),
+      if (request.preferredVisit != null)
+        'preferredVisit': request.preferredVisit!.toMap(),
       'status': ServiceRequestStatus.pending.value,
       'createdAt': FieldValue.serverTimestamp(),
       'updatedAt': FieldValue.serverTimestamp(),

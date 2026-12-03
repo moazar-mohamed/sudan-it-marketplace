@@ -190,7 +190,8 @@ class OrderPendingVerificationScreen extends StatelessWidget {
                             ),
                             valueColor: context.colors.textBrand,
                           ),
-                        if (order.deliveryMethod == DeliveryMethod.delivery)
+                        if (order.deliveryMethod == DeliveryMethod.delivery &&
+                            order.deliveryFee > 0)
                           KeyValueRow(
                             label: l10n.orderDeliveryFee,
                             value: sitePrice(context, order.deliveryFee),

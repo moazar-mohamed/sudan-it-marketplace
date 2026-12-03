@@ -35,7 +35,11 @@ const SearchPage = lazy(() => import('./pages/SearchPage').then((m) => ({ defaul
 const ServicePage = lazy(() => import('./pages/ServicePage').then((m) => ({ default: m.ServicePage })));
 const ServiceRequestPage = lazy(() => import('./pages/ServiceRequestPage').then((m) => ({ default: m.ServiceRequestPage })));
 const TechChatPage = lazy(() => import('./pages/TechChatPage').then((m) => ({ default: m.TechChatPage })));
+const RequestTechChatPage = lazy(() => import('./pages/TechChatPage').then((m) => ({ default: m.RequestTechChatPage })));
 const TermsPage = lazy(() => import('./pages/TermsPage').then((m) => ({ default: m.TermsPage })));
+const PrivacyPage = lazy(() => import('./pages/PrivacyPage').then((m) => ({ default: m.PrivacyPage })));
+const DeleteAccountPage = lazy(() => import('./pages/DeleteAccountPage').then((m) => ({ default: m.DeleteAccountPage })));
+const HowItWorksPage = lazy(() => import('./pages/HowItWorksPage').then((m) => ({ default: m.HowItWorksPage })));
 const SettingsPage = lazy(() => import('./pages/SettingsPage').then((m) => ({ default: m.SettingsPage })));
 
 /**
@@ -62,17 +66,21 @@ function SiteRoutes() {
           <Route path="service/:id" element={<ServicePage />} />
           <Route path="settings" element={<SettingsPage />} />
           <Route path="terms" element={<TermsPage />} />
+          <Route path="privacy" element={<PrivacyPage />} />
+          <Route path="delete-account" element={<DeleteAccountPage />} />
+          <Route path="how-it-works" element={<HowItWorksPage />} />
+          <Route path="join-company" element={<JoinCompanyPage />} />
           <Route element={<RequireAccount />}>
             <Route path="profile" element={<ProfilePage />} />
             <Route path="favorites" element={<FavoritesPage />} />
             <Route path="notifications" element={<NotificationsPage />} />
             <Route path="reports" element={<MyReportsPage />} />
             <Route path="reports/new" element={<ReportFormPage />} />
-            <Route path="join-company" element={<JoinCompanyPage />} />
             <Route path="checkout/:id" element={<CheckoutPage />} />
             <Route path="orders" element={<OrdersPage />} />
             <Route path="orders/:id" element={<OrderDetailsPage />} />
             <Route path="orders/:id/technician" element={<TechChatPage />} />
+            <Route path="requests/:id/technician" element={<RequestTechChatPage />} />
             <Route path="chats" element={<ChatsPage />} />
             <Route path="chats/:id" element={<ChatsPage />} />
             <Route path="service-request" element={<ServiceRequestPage />} />

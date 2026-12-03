@@ -5,12 +5,13 @@ import { db } from '../firebase';
 import { useProfile } from '../auth/AuthProvider';
 import { markChatRead, sendCustomerMessage, sendJobMessage } from '../data/actions';
 import { clock, dayMonth, sameDay } from '../data/format';
-import { isOpenJob, shortId } from '../data/jobs';
+import { isOpenJob, shortId, techChatId } from '../data/jobs';
 import { mapChat, mapMessage } from '../data/mappers';
 import { useJob, useTechData } from '../data/TechData';
 import { MESSAGE_MAX, type ChatKind, type ChatMessage, type JobChat } from '../data/types';
 import { t } from '../i18n';
 import { Icon } from '../ui/Icon';
+import { ReportSheet } from '../ui/ReportSheet';
 import { JumpToLatest, useChatScroll } from '../ui/JumpToLatest';
 import { BackButton, Loading, OfflineStrip, StatusBadge } from '../ui/kit';
 import { useToast } from '../ui/toast';
@@ -32,6 +33,20 @@ function useCustomerChat(id: string | undefined): JobChat | null | undefined {
   return state.id === id ? state.chat : undefined;
 }
 
+/** The customer blocked this technician: neither can write to the other (as the rules say). */
+function useBlockedByCustomer(key: string): boolean {
+  const [state, setState] = useState({ key, blocked: false });
+  useEffect(() => {
+    if (!key) return;
+    return onSnapshot(
+      doc(db, 'chat_blocks', key),
+      (snap) => setState({ key, blocked: snap.data()?.byCustomer === true }),
+      () => setState({ key, blocked: false }),
+    );
+  }, [key]);
+  return state.key === key && state.blocked;
+}
+
 /**
  * A job's conversation: with the company (kind "company", /chats/:id) or with
  * the customer (kind "customer", /jobs/:id/customer). The customer one is
@@ -41,8 +56,11 @@ export default function ChatPage({ kind = 'company' }: { kind?: ChatKind }) {
   const { id } = useParams();
   const job = useJob(id);
   const { jobsReady, chats: companyChats, company, technician } = useTechData();
-  const customerChat = useCustomerChat(kind === 'customer' ? id : undefined);
+  const chatId = kind === 'customer' ? (job ? techChatId(job) : undefined) : id;
+  const customerChat = useCustomerChat(kind === 'customer' ? chatId : undefined);
   const forCustomer = kind === 'customer';
+  const blocked = useBlockedByCustomer(forCustomer && job && job.customerId && job.technicianId ? `${job.customerId}_${job.technicianId}` : '');
+  const [reporting, setReporting] = useState<ChatMessage | null>(null);
   const collectionName = forCustomer ? 'customerTechChats' : 'jobChats';
   const profile = useProfile();
   const toast = useToast();
@@ -54,24 +72,24 @@ export default function ChatPage({ kind = 'company' }: { kind?: ChatKind }) {
   const exists = Boolean(chat);
 
   useEffect(() => {
-    if (!id || !exists) {
+    if (!chatId || !exists) {
       setMessages(exists ? null : []);
       return;
     }
     return onSnapshot(
-      query(collection(db, collectionName, id, 'messages'), orderBy('createdAt')),
+      query(collection(db, collectionName, chatId, 'messages'), orderBy('createdAt')),
       { includeMetadataChanges: true },
       (snap) => setMessages(snap.docs.map((d) => mapMessage(d.id, d.data(), d.metadata.hasPendingWrites)).filter((m): m is ChatMessage => m !== null)),
       () => setMessages([]),
     );
-  }, [id, exists, collectionName]);
+  }, [chatId, exists, collectionName]);
 
   // Opening the conversation (and each new message from the company while it is open) reads it.
   const lastAt = chat?.lastMessageAt?.getTime() ?? 0;
   const lastFromOther = Boolean(chat?.lastMessageSenderRole) && chat?.lastMessageSenderRole !== 'technician';
   useEffect(() => {
-    if (id && exists && lastFromOther) markChatRead(id, kind);
-  }, [id, exists, lastAt, lastFromOther, kind]);
+    if (chatId && exists && lastFromOther) markChatRead(chatId, kind);
+  }, [chatId, exists, lastAt, lastFromOther, kind]);
 
   const items = useMemo(() => (messages ?? []).map((m) => ({ id: m.id, mine: m.senderRole === 'technician' })), [messages]);
   const scroll = useChatScroll(listRef, items);
@@ -102,7 +120,8 @@ export default function ChatPage({ kind = 'company' }: { kind?: ChatKind }) {
   const companyName = company?.name || job?.companyName || t('الشركة');
   const back = forCustomer && job ? '/jobs/' + job.id : '/chats';
   const backLabel = forCustomer ? t('رجوع إلى المهمة') : t('رجوع إلى المحادثات');
-  const writable = !forCustomer || (job !== null && isOpenJob(job));
+  const jobOpen = job !== null && isOpenJob(job);
+  const writable = !forCustomer || (jobOpen && !blocked);
   const quick = forCustomer ? QUICK_CUSTOMER : QUICK;
 
   if (!job) {
@@ -137,7 +156,7 @@ export default function ChatPage({ kind = 'company' }: { kind?: ChatKind }) {
       <OfflineStrip />
       <Link to={`/jobs/${job.id}`} style={{ flex: 'none', color: 'var(--text)', background: 'var(--surface)', borderBottom: '1px solid var(--line)', padding: '10px 16px', display: 'flex', alignItems: 'center', gap: 10 }}>
         <span className="tile" style={{ width: 36, height: 36, borderRadius: 10 }}>
-          <Icon name="box" small />
+          <Icon name={job.kind === 'service' ? 'wrench' : 'box'} small />
         </span>
         <span className="minw ell" style={{ fontSize: 13, fontWeight: 700 }}>
           {forCustomer ? job.productName : job.productName + ' · ' + (job.customerName || t('عميل'))}
@@ -172,17 +191,23 @@ export default function ChatPage({ kind = 'company' }: { kind?: ChatKind }) {
               )}
               <div className={`bubble ${mine ? 'me' : 'them'}`}>
                 <div className="tx">{m.text}</div>
-                <div className="tm">{m.pending ? t('بانتظار الإرسال') : clock(m.createdAt)}</div>
+                <div className="tm">
+                  {forCustomer && !mine && (
+                    <button type="button" className="bubble-report" onClick={() => setReporting(m)}>{t('إبلاغ')}</button>
+                  )}
+                  {m.pending ? t('بانتظار الإرسال') : clock(m.createdAt)}
+                </div>
               </div>
             </div>
           );
         })}
         <JumpToLatest show={scroll.show} unseen={scroll.unseen} onJump={scroll.jump} />
       </main>
+      {reporting && <ReportSheet orderId={techChatId(job)} customerName={job.customerName} message={reporting} onClose={() => setReporting(null)} />}
       {!writable && (
         <div className="strip soft" style={{ flex: 'none', margin: 0, borderRadius: 0 }}>
           <Icon name="info" />
-          <p>{t('انتهت هذه المحادثة باكتمال الطلب أو إلغائه.')}</p>
+          <p>{jobOpen ? t('لا يمكن الإرسال في هذه المحادثة.') : t('انتهت هذه المحادثة باكتمال الطلب أو إلغائه.')}</p>
         </div>
       )}
       {writable && (

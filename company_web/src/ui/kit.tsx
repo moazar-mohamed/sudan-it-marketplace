@@ -225,6 +225,7 @@ export const CANCEL_REASON_LABEL: Record<CancelReason, string> = {
   expired: t('انتهت مهلة الدفع'),
   out_of_stock: t('نفد المخزون'),
   admin: t('ألغته المنصة'),
+  customer_request: t('بطلب العميل'),
 };
 
 export function OrderStatusChip({ order }: { order: Order }) {

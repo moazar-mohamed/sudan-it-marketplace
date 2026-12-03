@@ -12,6 +12,7 @@ import {
 import type { CompanyInput } from './actions';
 import { accountConvertedNotice } from './adminNotices';
 import { isValidEmail, normalizeEmail } from './companyAccount';
+import { assertCompanyNameFree, claimCompanyName } from './companyNames';
 import {
   companyDocumentData,
   registrationProblems,
@@ -130,10 +131,12 @@ export async function convertCustomerToCompany(
   if (hasOpenWork(work)) throw new ConvertCustomerError('convert/open-work', work);
 
   const companyRef = doc(collection(deps.db, 'companies'));
+  await assertCompanyNameFree(deps.db, input.name, companyRef.id);
   const logoUrl = await deps.resolveLogo(input.logo ?? NO_IMAGE, `company-logos/${companyRef.id}`);
 
   const batch = writeBatch(deps.db);
   batch.set(companyRef, companyDocument({ ...input, email }, logoUrl));
+  claimCompanyName(batch, deps.db, input.name, companyRef.id);
   batch.set(doc(deps.db, 'company_private', companyRef.id), companyPrivateDocument(companyRef.id, email));
   batch.set(
     doc(deps.db, 'company_documents', companyRef.id),

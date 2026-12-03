@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { VISIT_PERIODS, firstVisitDay, periodLabel, sameSlot, setVisit, visitLabel, type VisitPeriod } from '../data/visit';
 import { Link, useLocation, useParams } from 'react-router-dom';
 import { doc, onSnapshot } from 'firebase/firestore';
 import { useAuth } from '../auth/AuthProvider';
@@ -10,6 +11,7 @@ import {
   advanceAndNotify,
   assignTechnician,
   cancelWithMessage,
+  declineCancelRequest,
   confirmPayment,
   markRefunded,
   nextStatusLabel,
@@ -134,6 +136,39 @@ function Details({ order }: { order: Order }) {
     }
   };
 
+  // The customer's request to cancel: accept (cancel, stock back, refund) or decline with a reason.
+  const [declining, setDeclining] = useState(false);
+  const [declineText, setDeclineText] = useState('');
+  const acceptCancelRequest = async () => {
+    if (!window.confirm(t('قبول طلب الإلغاء؟ سيُلغى الطلب وترجع الكمية للمخزون، وتعيد المبلغ للعميل خارج النظام.'))) return;
+    setBusy(true);
+    setError('');
+    try {
+      const text = t('قبلنا طلب إلغاء الطلب #{0}. سنتواصل معك لإعادة المبلغ الذي حوّلته.', shortId(order.id));
+      await cancelWithMessage(order, 'customer_request', text, senderName, '');
+      toast(t('أُلغي الطلب بطلب العميل. أعد المبلغ للعميل خارج النظام.'), 'ok');
+    } catch (e) {
+      setError(orderProblemText(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+  const sendDecline = async () => {
+    if (!declineText.trim()) return;
+    setBusy(true);
+    setError('');
+    try {
+      await declineCancelRequest(order, declineText, senderName);
+      toast(t('أُرسل رفض طلب الإلغاء للعميل.'), 'ok');
+      setDeclining(false);
+      setDeclineText('');
+    } catch (e) {
+      setError(orderProblemText(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const doCancelConfirmed = async () => {
     setBusy(true);
     setError('');
@@ -177,6 +212,29 @@ function Details({ order }: { order: Order }) {
         actions={<><OrderStatusChip order={order} /><PaymentChip order={order} /></>}
       />
       {error && <div style={{ marginBottom: 16 }}><Banner tone="bad" icon="alert">{error}</Banner></div>}
+
+      {order.orderStatus === 'processing' && order.cancelRequestStatus === 'pending' && (
+        <section className="card" aria-label={t('طلب إلغاء من العميل')} style={{ marginBottom: 16, borderColor: 'var(--warn, #b26a00)' }}>
+          <div className="card-h"><h2>{t('طلب إلغاء من العميل')}</h2></div>
+          <div className="card-b stack" style={{ gap: 12 }}>
+            <Banner tone="warn" icon="alert" tight>{t('السبب: {0}', order.cancelRequestNote || '—')}</Banner>
+            {declining ? (
+              <>
+                <textarea className="inp" rows={3} maxLength={300} placeholder={t('لماذا ترفض؟ (يراه العميل)')} aria-label={t('سبب الرفض')} value={declineText} onChange={(e) => setDeclineText(e.target.value)} />
+                <div className="row">
+                  <button type="button" className="btn" disabled={busy} onClick={() => setDeclining(false)}>{t('رجوع')}</button>
+                  <button type="button" className="btn p" disabled={busy || !declineText.trim()} onClick={() => void sendDecline()}>{t('إرسال الرفض')}</button>
+                </div>
+              </>
+            ) : (
+              <div className="row">
+                <button type="button" className="btn p" disabled={busy} onClick={() => void acceptCancelRequest()}>{t('قبول وإلغاء الطلب')}</button>
+                <button type="button" className="btn" disabled={busy} onClick={() => setDeclining(true)}>{t('رفض')}</button>
+              </div>
+            )}
+          </div>
+        </section>
+      )}
 
       <div className="g2r">
         <div className="stack">
@@ -272,7 +330,8 @@ function Details({ order }: { order: Order }) {
               </div>
               <hr className="hr" style={{ margin: '14px 0 6px' }} />
               <div className="kv"><span>{t('المنتج')}</span><span className="num">{money(order.productSubtotal)}</span></div>
-              <div className="kv"><span>{t('التوصيل')}</span><span className="num">{money(order.deliveryFee)}</span></div>
+              {/* Only older orders carry a delivery fee; the platform adds none now. */}
+              {order.deliveryFee > 0 && <div className="kv"><span>{t('التوصيل')}</span><span className="num">{money(order.deliveryFee)}</span></div>}
               <div className="kv"><span>{t('التركيب')}</span><span className="num">{order.installationSelected ? money(order.installationFee) : t('لا')}</span></div>
               <hr className="hr" />
               <div className="kv b" style={{ fontSize: 16 }}><span style={{ color: 'var(--ink)' }}>{t('الإجمالي')}</span><span><span className="num">{money(order.totalAmount)}</span> SDG</span></div>
@@ -292,7 +351,7 @@ function Details({ order }: { order: Order }) {
           </section>
 
           {order.installationSelected && order.orderStatus !== 'cancelled' && (
-            <TechnicianCard order={order} technicians={technicians} />
+            <TechnicianCard order={order} technicians={technicians} senderName={senderName} />
           )}
           {order.technicianId && <JobChatPanel order={order} senderName={senderName} startOpen={location.hash === '#technician-chat'} />}
           {order.technicianId && <TechChatView order={order} />}
@@ -444,7 +503,53 @@ function Checklist({ order }: { order: Order }) {
   );
 }
 
-function TechnicianCard({ order, technicians }: { order: Order; technicians: ReturnType<typeof useTechnicians> }) {
+/**
+ * The technician's visit: the customer's suggestion (if any) and the time the
+ * company fixes, which the customer and the technician are told about.
+ */
+function VisitRow({ order, senderName }: { order: Order; senderName: string }) {
+  const toast = useToast();
+  const start = order.visit ?? order.preferredVisit;
+  const [date, setDate] = useState(start?.date ?? '');
+  const [period, setPeriod] = useState<VisitPeriod>(start?.period ?? 'morning');
+  const [busy, setBusy] = useState(false);
+  const open = order.orderStatus === 'processing' || order.orderStatus === 'out_for_delivery';
+  const chosen = date ? { date, period } : null;
+  const save = async () => {
+    if (!chosen) return;
+    setBusy(true);
+    try {
+      const told = await setVisit(order, chosen, senderName);
+      toast(told.toldCustomer ? t('ثُبّت الموعد وأُبلغ العميل.') : t('ثُبّت الموعد. لم تصل الرسالة للعميل، أخبره من المحادثة.'), 'ok');
+    } catch (e) {
+      toast(e instanceof OrderError ? orderProblemText(e) : t('تعذّر حفظ الموعد.'), 'err');
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="stack visit-row" style={{ gap: 8 }}>
+      <div className="row" style={{ justifyContent: 'space-between' }}>
+        <b>{t('موعد الزيارة')}</b>
+        {order.visit ? <Chip tone="ok">{visitLabel(order.visit)}</Chip> : <Chip tone="warn">{t('لم يُثبَّت')}</Chip>}
+      </div>
+      {order.preferredVisit && <p className="muted" style={{ margin: 0 }}>{t('اقترح العميل: {0}', visitLabel(order.preferredVisit))}</p>}
+      {open && (
+        <div className="row" style={{ flexWrap: 'wrap' }}>
+          <input className="inp" type="date" min={firstVisitDay()} value={date} onChange={(e) => setDate(e.target.value)} aria-label={t('يوم الزيارة')} style={{ flex: '1 1 150px' }} />
+          <select className="inp" value={period} onChange={(e) => setPeriod(e.target.value as VisitPeriod)} aria-label={t('الفترة')} style={{ flex: '1 1 120px' }}>
+            {VISIT_PERIODS.map((p) => <option key={p} value={p}>{periodLabel(p)}</option>)}
+          </select>
+          <button type="button" className="btn p" disabled={!chosen || busy || sameSlot(chosen, order.visit)} onClick={() => void save()}>
+            {busy && <Spinner />}{order.visit ? t('تغيير الموعد') : t('تثبيت الموعد')}
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function TechnicianCard({ order, technicians, senderName }: { order: Order; technicians: ReturnType<typeof useTechnicians>; senderName: string }) {
   const toast = useToast();
   const [choice, setChoice] = useState('');
   const [busy, setBusy] = useState(false);
@@ -470,6 +575,7 @@ function TechnicianCard({ order, technicians }: { order: Order; technicians: Ret
             <button type="button" className="btn p" disabled={!choice || busy} onClick={() => void assign()}>{busy && <Spinner />}{t('تعيين')}</button>
           </div>
         )}
+        <VisitRow order={order} senderName={senderName} />
       </div>
     </section>
   );

@@ -156,6 +156,24 @@ class FirebaseAuthRemoteDataSource implements AuthRemoteDataSource {
     });
   }
 
+  /// The Google account is asked for again, to prove who is there before a
+  /// step that cannot be taken back.
+  Future<void> reauthenticateWithGoogle(User user) {
+    return _run(() async {
+      if (kIsWeb) {
+        await user.reauthenticateWithPopup(GoogleAuthProvider());
+        return;
+      }
+      final googleSignIn = await _googleSignIn();
+      final account = await retryGoogleReauthOnce(googleSignIn.authenticate);
+      await user.reauthenticateWithCredential(
+        GoogleAuthProvider.credential(
+          idToken: account.authentication.idToken,
+        ),
+      );
+    });
+  }
+
   @override
   Future<void> signOut() {
     return _run(() async {

@@ -70,6 +70,34 @@ class TechChat {
   }
 }
 
+/// What a conversation with a technician is about: an order or a service
+/// request.
+class TechWork {
+  const TechWork({
+    required this.companyId,
+    required this.customerId,
+    required this.customerName,
+    required this.name,
+    required this.technicianId,
+    required this.technicianName,
+    required this.isOpen,
+    this.serviceRequestId,
+  });
+
+  final String companyId;
+  final String customerId;
+  final String customerName;
+
+  /// The product's or the service's name.
+  final String name;
+  final String technicianId;
+  final String technicianName;
+
+  /// True while the two may still write.
+  final bool isOpen;
+  final String? serviceRequestId;
+}
+
 class TechChatMessage {
   const TechChatMessage({
     required this.id,

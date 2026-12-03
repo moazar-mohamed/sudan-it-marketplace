@@ -41,6 +41,17 @@ class ContactCompanyButton extends ConsumerStatefulWidget {
               serviceName: serviceName,
             ));
 
+  /// The customer's general chat with the company (on the company page).
+  ContactCompanyButton.company({
+    super.key,
+    required String companyId,
+    required String companyName,
+    this.primary = true,
+  }) : _open = ((actions) => actions.openCompanyChat(
+              companyId: companyId,
+              companyName: companyName,
+            ));
+
   /// Filled when it is the main action left (nothing can be bought or
   /// requested right now), outlined next to one otherwise.
   final bool primary;

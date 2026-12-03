@@ -1,9 +1,9 @@
 import { useState, type FormEvent } from 'react';
 import { useAuth, type AccessNotice } from '../auth/AuthProvider';
 import { LanguageToggle } from '../components/Layout';
-import { Icon } from '../components/Icon';
 import { useI18n } from '../i18n/I18nProvider';
 import type { TranslationKey } from '../i18n/dictionary';
+import { LoginHead } from './LoginHead';
 import { PasswordResetCard } from './PasswordResetCard';
 
 function authErrorKey(code: string | undefined): TranslationKey {
@@ -57,11 +57,7 @@ export function LoginPage({ notice }: { notice: AccessNotice | null }) {
         <PasswordResetCard initialEmail={email} onBack={() => setResetting(false)} />
       ) : (
       <form className="login__card" onSubmit={onSubmit} noValidate>
-        <span className="login__logo">
-          <Icon name="companies" size={26} />
-        </span>
-        <h1>{t('login.title')}</h1>
-        <p className="muted">{t('login.subtitle')}</p>
+        <LoginHead title={t('login.title')} subtitle={t('login.subtitle')} />
 
         {message && (
           <div className="alert alert--error" role="alert">
@@ -99,7 +95,7 @@ export function LoginPage({ notice }: { notice: AccessNotice | null }) {
           {submitting ? t('login.submitting') : t('login.submit')}
         </button>
         <button
-          className="btn btn--ghost btn--block login__action"
+          className="login__link"
           type="button"
           disabled={submitting}
           onClick={() => setResetting(true)}

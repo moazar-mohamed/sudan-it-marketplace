@@ -2,7 +2,10 @@ import { collection, deleteField, doc, type DocumentData, type Query, getDoc, on
 import { useEffect, useState } from 'react';
 import { db } from '../firebase';
 import { mapCatalogService, mapCompanyService, toDate } from './mappers';
+import { sendChatMessage } from './chat';
+import { money } from './format';
 import { sendNotice } from './notify';
+import { readVisitSlot, sameSlot, visitLabel, type VisitSlot } from './visit';
 import type { CatalogService, CompanyService, OfferBadge } from './types';
 import { t } from '../i18n';
 
@@ -19,6 +22,16 @@ export interface ServiceRequest {
   price: number | null;
   status: RequestStatus;
   createdAt: Date;
+  /** The time the customer would like, and the one the company fixed. */
+  preferredVisit: VisitSlot | null;
+  visit: VisitSlot | null;
+  agreedPrice: number | null;
+  paymentTiming: 'before' | 'after' | null;
+  /** The receipt: none yet, sent, confirmed, or refused (the customer sends another). */
+  paymentStatus: 'none' | 'submitted' | 'confirmed' | 'rejected';
+  technicianId: string;
+  technicianName: string;
+  updatedAt: Date | null;
 }
 
 const statusOf = (v: unknown): RequestStatus =>
@@ -62,6 +75,14 @@ export function useServiceRequests(companyId: string): ServiceRequest[] | null {
       price: typeof d.price === 'number' ? d.price : null,
       status: statusOf(d.status),
       createdAt: toDate(d.createdAt) ?? new Date(),
+      preferredVisit: readVisitSlot(d.preferredVisit),
+      visit: readVisitSlot(d.visit),
+      agreedPrice: typeof d.agreedPrice === 'number' ? d.agreedPrice : null,
+      paymentTiming: d.paymentTiming === 'before' || d.paymentTiming === 'after' ? d.paymentTiming : null,
+      paymentStatus: d.paymentStatus === 'submitted' || d.paymentStatus === 'confirmed' || d.paymentStatus === 'rejected' ? d.paymentStatus : 'none',
+      technicianId: String(d.technicianId ?? ''),
+      technicianName: String(d.technicianName ?? ''),
+      updatedAt: toDate(d.updatedAt),
     }),
     [companyId],
   );
@@ -203,6 +224,62 @@ export async function setRequestStatus(request: ServiceRequest, status: RequestS
     : null;
   if (!type) return true;
   return sendNotice({ type, recipientType: 'customer', recipientId: request.customerId, serviceRequestId: request.id, productName: request.serviceName });
+}
+
+/** Paid before the visit and not confirmed yet: the work cannot begin (as the rules say). */
+export const waitsForPayment = (r: ServiceRequest): boolean => r.paymentTiming === 'before' && r.paymentStatus !== 'confirmed';
+
+/** Still needs the company: open, or done with a payment that is not settled. */
+export const needsWork = (r: ServiceRequest): boolean =>
+  r.status === 'pending' || r.status === 'accepted' || r.status === 'in_progress' ||
+  (r.status === 'completed' && r.agreedPrice !== null && r.paymentStatus !== 'confirmed');
+
+export interface Agreement {
+  price: number;
+  timing: 'before' | 'after';
+  visit: VisitSlot | null;
+  technician: { id: string; name: string } | null;
+}
+
+/**
+ * Saves what was agreed and tells the customer in the request's chat (which
+ * reaches their phone), and the technician when they are new to it. Returns
+ * whether the customer was told; the agreement itself is saved first.
+ */
+export async function saveAgreement(r: ServiceRequest, a: Agreement, senderName: string): Promise<boolean> {
+  const changes: Record<string, unknown> = {};
+  if (a.price !== r.agreedPrice) changes.agreedPrice = a.price;
+  if (a.timing !== r.paymentTiming) changes.paymentTiming = a.timing;
+  if (a.visit && !sameSlot(a.visit, r.visit)) changes.visit = { date: a.visit.date, period: a.visit.period };
+  const newTechnician = a.technician && a.technician.id !== r.technicianId ? a.technician : null;
+  if (newTechnician) {
+    changes.technicianId = newTechnician.id;
+    changes.technicianName = newTechnician.name;
+  }
+  if (Object.keys(changes).length === 0) return true;
+  await updateDoc(doc(db, 'service_requests', r.id), { ...changes, updatedAt: serverTimestamp() });
+  const lines = [t('تفاصيل طلبك «{0}»:', r.serviceName)];
+  if ('agreedPrice' in changes || 'paymentTiming' in changes)
+    lines.push(a.timing === 'before' ? t('السعر: {0} جنيه، والدفع قبل الزيارة.', money(a.price)) : t('السعر: {0} جنيه، والدفع بعد إكمال العمل.', money(a.price)));
+  if ('visit' in changes && a.visit) lines.push(t('موعد الزيارة: {0}.', visitLabel(a.visit)));
+  if (newTechnician) lines.push(t('الفني: {0}.', newTechnician.name));
+  if (newTechnician) {
+    await sendNotice({ type: 'technician_assigned', recipientType: 'technician', recipientId: newTechnician.id, serviceRequestId: r.id, productName: r.serviceName });
+  }
+  return sendChatMessage(r.id, lines.join('\n'), senderName);
+}
+
+/** Confirms the receipt, or refuses it so the customer can send another, and tells the customer. */
+export async function answerPayment(r: ServiceRequest, ok: boolean, senderName: string): Promise<boolean> {
+  await updateDoc(doc(db, 'service_requests', r.id), { paymentStatus: ok ? 'confirmed' : 'rejected', updatedAt: serverTimestamp() });
+  if (ok && r.technicianId && r.status === 'accepted') {
+    await sendNotice({ type: 'job_ready', recipientType: 'technician', recipientId: r.technicianId, serviceRequestId: r.id, productName: r.serviceName });
+  }
+  return sendChatMessage(
+    r.id,
+    ok ? t('تم تأكيد دفع طلبك «{0}». شكرًا لك.', r.serviceName) : t('لم نستطع تأكيد إيصال طلبك «{0}». راجع التحويل وأرسل إيصالًا جديدًا من صفحة الطلب.', r.serviceName),
+    senderName,
+  );
 }
 
 export { deleteField };

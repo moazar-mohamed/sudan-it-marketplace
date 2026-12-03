@@ -1,6 +1,8 @@
 import 'package:sudan_it_marketplace/features/auth/presentation/require_account.dart';
+
 import '../../favorites/domain/favorite.dart';
 import '../../favorites/presentation/favorite_button.dart';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -22,7 +24,10 @@ import '../../customer_dashboard/presentation/site/site_detail_parts.dart';
 import '../../customer_dashboard/presentation/site/site_look.dart';
 import '../../orders/presentation/checkout_screen.dart';
 import '../domain/entities/product.dart';
+import '../domain/related_products.dart';
+import '../../customer_dashboard/presentation/site/site_cards.dart';
 import 'widgets/product_gallery.dart';
+import 'product_condition_label.dart';
 import 'products_providers.dart';
 import '../../usage/presentation/usage_providers.dart';
 import '../../../core/localization/l10n_extension.dart';
@@ -184,17 +189,48 @@ class _ProductDetailsScreenState extends ConsumerState<ProductDetailsScreen> {
         ? product.companyName!.trim()
         : matchedCompany?.name ?? '';
     final specs = product.specifications.entries.toList();
+    final related = relatedProducts(
+      product,
+      ref.watch(marketplaceProductsProvider),
+      ref.watch(categoryTreeProvider),
+      serves: ref.watch(productServesCityProvider),
+    );
     final description = product.description?.trim() ?? '';
     final color = siteCategoryColor(category, product.id);
     final separator = ' ${sitePathSeparator(context)} ';
 
     const gap = SizedBox(height: 12);
+    final warranty = productWarrantyLabel(context, product.warrantyMonths);
     final info = <Widget>[
-      SiteStatusPill(
-        ok: stock.isAvailable,
-        label: stock.isAvailable
-            ? l10n.productInStockCount(stock.stockCount)
-            : l10n.productOutOfStock,
+      Wrap(
+        spacing: 8,
+        runSpacing: 6,
+        children: [
+          SiteStatusPill(
+            ok: stock.isAvailable,
+            label: stock.isAvailable
+                ? l10n.productInStockCount(stock.stockCount)
+                : l10n.productOutOfStock,
+          ),
+          // Its condition, and its warranty when it has one.
+          SitePill(
+            key: const ValueKey('product-condition'),
+            label: productConditionLabel(context, product.condition),
+            background: product.condition == 'new'
+                ? colors.bgSubtle
+                : colors.warningSubtle,
+            foreground: product.condition == 'new'
+                ? colors.textSecondary
+                : colors.warningText,
+          ),
+          if (warranty != null)
+            SitePill(
+              key: const ValueKey('product-warranty'),
+              label: warranty,
+              background: colors.successSubtle,
+              foreground: colors.successText,
+            ),
+        ],
       ),
       Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -240,14 +276,22 @@ class _ProductDetailsScreenState extends ConsumerState<ProductDetailsScreen> {
                 label: product.brand,
                 background: colors.bgSubtle,
                 foreground: colors.textSecondary,
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 2,
+                ),
               ),
             if (path.isNotEmpty)
               SitePill(
-                label: path.map((c) => c.localizedName(context)).join(separator),
+                label: path
+                    .map((c) => c.localizedName(context))
+                    .join(separator),
                 background: colors.bgSubtle,
                 foreground: colors.textSecondary,
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 2,
+                ),
               ),
           ],
         ),
@@ -255,9 +299,8 @@ class _ProductDetailsScreenState extends ConsumerState<ProductDetailsScreen> {
       if (stock.hasActiveOffer && stock.offerEndsAt != null)
         Text(
           l10n.offerEndsOn(
-            MaterialLocalizations.of(context).formatMediumDate(
-              stock.offerEndsAt!,
-            ),
+            MaterialLocalizations.of(context)
+                .formatMediumDate(stock.offerEndsAt!),
           ),
           style: AppTextStyles.caption.copyWith(
             fontSize: 13,
@@ -289,94 +332,120 @@ class _ProductDetailsScreenState extends ConsumerState<ProductDetailsScreen> {
           icon: Icons.build_outlined,
           title: l10n.productInstallationAvailable,
           message: l10n.siteInstallNote(
-            sitePrice(context, product.installationPrice ?? 0, product.currency),
+            sitePrice(
+              context,
+              product.installationPrice ?? 0,
+              product.currency,
+            ),
           ),
         ),
     ];
 
     return Scaffold(
       appBar: AppBar(),
-      body: BackToTop(child: SingleChildScrollView(
-        physics: const ClampingScrollPhysics(),
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: AppSize.readingMax),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                SiteCrumbs(
-                  items: [
-                    (l10n.siteAllCategories, () => siteOpenShop(context, ref)),
-                    for (final c in path)
+      body: BackToTop(
+        child: SingleChildScrollView(
+          physics: const ClampingScrollPhysics(),
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: AppSize.readingMax),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  SiteCrumbs(
+                    items: [
                       (
-                        c.localizedName(context),
-                        () => siteOpenShop(context, ref, categoryId: c.id),
+                        l10n.siteAllCategories,
+                        () => siteOpenShop(context, ref),
                       ),
-                    (product.name, null),
+                      for (final c in path)
+                        (
+                          c.localizedName(context),
+                          () => siteOpenShop(context, ref, categoryId: c.id),
+                        ),
+                      (product.name, null),
+                    ],
+                  ),
+                  const SizedBox(height: 16),
+                  ProductGallery(
+                    urls: product.imageUrls,
+                    placeholder: DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                          colors: [color, color.withValues(alpha: 0.7)],
+                        ),
+                      ),
+                      child: Center(
+                        child: SiteGlyph(
+                          emoji: siteCategoryEmoji(category, 'box'),
+                          size: 110,
+                        ),
+                      ),
+                    ),
+                    overlay: stock.hasActiveOffer
+                        ? PositionedDirectional(
+                            top: 12,
+                            start: 12,
+                            child: SitePill(
+                              label: siteOfferLabel(context, stock),
+                              background: const Color(0xFFD32F2F),
+                              foreground: Colors.white,
+                            ),
+                          )
+                        : null,
+                  ),
+                  const SizedBox(height: 24),
+                  for (var i = 0; i < info.length; i++) ...[
+                    if (i > 0) gap,
+                    info[i],
                   ],
-                ),
-                const SizedBox(height: 16),
-                ProductGallery(
-                  urls: product.imageUrls,
-                  placeholder: DecoratedBox(
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                        colors: [color, color.withValues(alpha: 0.7)],
+                  if (description.isNotEmpty) ...[
+                    const SizedBox(height: 16),
+                    SiteProseTile(
+                      title: l10n.productDescription,
+                      text: description,
+                    ),
+                  ],
+                  if (specs.isNotEmpty) ...[
+                    const SizedBox(height: 16),
+                    SiteTile(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          SiteTileTitle(l10n.productSpecifications),
+                          const SizedBox(height: 12),
+                          SiteSpecs(entries: specs),
+                        ],
                       ),
                     ),
-                    child: Center(
-                      child: SiteGlyph(
-                        emoji: siteCategoryEmoji(category, 'box'),
-                        size: 110,
-                      ),
+                  ],
+                  SiteReviews(provider: targetReviewsProvider(product.id)),
+                  if (related.isNotEmpty) ...[
+                    const SizedBox(height: 24),
+                    SiteSectionTitle(
+                      title: l10n.siteSimilarProducts,
+                      onViewAll: category == null
+                          ? null
+                          : () => siteOpenShop(
+                              context,
+                              ref,
+                              categoryId: category.id,
+                            ),
                     ),
-                  ),
-                  overlay: stock.hasActiveOffer
-                      ? PositionedDirectional(
-                          top: 12,
-                          start: 12,
-                          child: SitePill(
-                            label: siteOfferLabel(context, stock),
-                            background: const Color(0xFFD32F2F),
-                            foreground: Colors.white,
-                          ),
-                        )
-                      : null,
-                ),
-                const SizedBox(height: 24),
-                for (var i = 0; i < info.length; i++) ...[
-                  if (i > 0) gap,
-                  info[i],
+                    for (var i = 0; i < related.length; i++) ...[
+                      if (i > 0) const SizedBox(height: 16),
+                      SiteProductCard(product: related[i]),
+                    ],
+                  ],
                 ],
-                if (description.isNotEmpty) ...[
-                  const SizedBox(height: 16),
-                  SiteProseTile(
-                    title: l10n.productDescription,
-                    text: description,
-                  ),
-                ],
-                if (specs.isNotEmpty) ...[
-                  const SizedBox(height: 16),
-                  SiteTile(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        SiteTileTitle(l10n.productSpecifications),
-                        const SizedBox(height: 12),
-                        SiteSpecs(entries: specs),
-                      ],
-                    ),
-                  ),
-                ],
-                SiteReviews(provider: targetReviewsProvider(product.id)),
-              ],
+              ),
             ),
           ),
         ),
-      )),
+      ),
       // The buy box stays at the bottom of the screen (`.buy-box` on a phone).
       bottomNavigationBar: SafeArea(
         top: false,
@@ -535,7 +604,12 @@ class _SiteStepper extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          key(Icons.add, l10n.commonQuantityIncrease, canIncrement, onIncrement),
+          key(
+            Icons.add,
+            l10n.commonQuantityIncrease,
+            canIncrement,
+            onIncrement,
+          ),
           SizedBox(
             width: 44,
             child: Semantics(

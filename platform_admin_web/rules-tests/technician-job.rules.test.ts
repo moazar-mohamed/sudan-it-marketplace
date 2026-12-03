@@ -105,7 +105,7 @@ beforeEach(async () => {
       productSubtotal: 100,
       installationSelected: true,
       installationFee: 50,
-      deliveryFee: 15000,
+      deliveryFee: 0,
       totalAmount: 15150,
       deliveryAddress: 'Street',
       contactPhone: '+249911111111',

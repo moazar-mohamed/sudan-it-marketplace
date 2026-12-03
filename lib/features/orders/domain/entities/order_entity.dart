@@ -1,4 +1,5 @@
 import '../../../location/domain/geo_location.dart';
+import 'visit_slot.dart';
 import '../../../../core/utils/short_id.dart';
 
 enum OrderStatus {
@@ -39,7 +40,10 @@ enum OrderCancelReason {
   outOfStock('out_of_stock'),
 
   /// Platform Admin cancelled it while it was stuck.
-  admin('admin');
+  admin('admin'),
+
+  /// The company accepted the customer's request to cancel.
+  customerRequest('customer_request');
 
   const OrderCancelReason(this.value);
 
@@ -118,6 +122,11 @@ class OrderEntity {
     this.cancelNote,
     this.cancelledAt,
     this.refundedAt,
+    this.cancelRequestStatus,
+    this.cancelRequestNote,
+    this.cancelRequestReply,
+    this.preferredVisit,
+    this.visit,
     required this.createdAt,
     this.updatedAt,
   });
@@ -183,6 +192,45 @@ class OrderEntity {
 
   /// When the company recorded giving a paid, cancelled order's money back.
   final DateTime? refundedAt;
+
+  /// The customer asked to cancel: 'pending' (waiting for the company) or
+  /// 'declined'; null when they never asked.
+  final String? cancelRequestStatus;
+
+  /// Why the customer asked.
+  final String? cancelRequestNote;
+
+  /// Why the company declined.
+  final String? cancelRequestReply;
+
+  /// The visit time the customer suggested for the installation.
+  final VisitSlot? preferredVisit;
+
+  /// The visit time the company fixed; null until it does.
+  final VisitSlot? visit;
+
+  /// The customer may suggest (or change) a time: an open installation
+  /// order whose time the company has not fixed yet.
+  bool get canSuggestVisit =>
+      installationSelected &&
+      orderStatus == OrderStatus.processing &&
+      visit == null;
+
+  /// The company may fix (or move) the time while the order is open.
+  bool get canSetVisit =>
+      installationSelected &&
+      (orderStatus == OrderStatus.processing ||
+          orderStatus == OrderStatus.outForDelivery);
+
+  bool get hasPendingCancelRequest => cancelRequestStatus == 'pending';
+
+  /// The customer may ask to cancel: still Processing, paid or waiting for
+  /// the payment check, and no request already waiting.
+  bool get canRequestCancel =>
+      orderStatus == OrderStatus.processing &&
+      (paymentStatus == PaymentStatus.pendingVerification ||
+          paymentStatus == PaymentStatus.confirmed) &&
+      !hasPendingCancelRequest;
   final DateTime createdAt;
   final DateTime? updatedAt;
 
@@ -255,6 +303,11 @@ class OrderEntity {
     String? cancelNote,
     DateTime? cancelledAt,
     DateTime? refundedAt,
+    String? cancelRequestStatus,
+    String? cancelRequestNote,
+    String? cancelRequestReply,
+    VisitSlot? preferredVisit,
+    VisitSlot? visit,
     DateTime? createdAt,
     DateTime? updatedAt,
   }) {
@@ -290,6 +343,11 @@ class OrderEntity {
       cancelNote: cancelNote ?? this.cancelNote,
       cancelledAt: cancelledAt ?? this.cancelledAt,
       refundedAt: refundedAt ?? this.refundedAt,
+      cancelRequestStatus: cancelRequestStatus ?? this.cancelRequestStatus,
+      cancelRequestNote: cancelRequestNote ?? this.cancelRequestNote,
+      cancelRequestReply: cancelRequestReply ?? this.cancelRequestReply,
+      preferredVisit: preferredVisit ?? this.preferredVisit,
+      visit: visit ?? this.visit,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
     );

@@ -144,3 +144,17 @@ function hash(id: string): number {
 /** Platform Admin's colour, else one that stays the same for this category. */
 export const categoryColor = (c: Category | undefined, fallbackId = ''): string =>
   (c && COLORS[c.color.trim().toLowerCase()]) || AUTO[hash(c?.id ?? fallbackId) % AUTO.length];
+
+/** «جديد» / «مستعمل» / «مجدّد». */
+export const conditionLabel = (c: string | undefined): string =>
+  c === 'used' ? t('مستعمل') : c === 'refurbished' ? t('مجدّد') : t('جديد');
+
+/** «ضمان سنة» / «ضمان 6 أشهر», or '' when there is none. */
+export function warrantyLabel(months: number | undefined): string {
+  if (!months || months <= 0) return '';
+  if (months % 12 === 0) {
+    const years = months / 12;
+    return years === 1 ? t('ضمان سنة') : years === 2 ? t('ضمان سنتين') : t('ضمان {0} سنوات', years);
+  }
+  return months === 1 ? t('ضمان شهر') : months === 2 ? t('ضمان شهرين') : months <= 10 ? t('ضمان {0} أشهر', months) : t('ضمان {0} شهرًا', months);
+}

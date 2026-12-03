@@ -8,9 +8,10 @@ describe('pageTitle', () => {
   });
 
   it('is the site name with the SICTM brand without a page', () => {
-    expect(pageTitle(null)).toBe('سوق السودان للتقنية | SICTM');
-    expect(pageTitle(undefined)).toBe('سوق السودان للتقنية | SICTM');
-    expect(pageTitle('  ')).toBe('سوق السودان للتقنية | SICTM');
+    const home = 'سوق السودان للتقنية SICTM – أجهزة وخدمات تقنية في السودان';
+    expect(pageTitle(null)).toBe(home);
+    expect(pageTitle(undefined)).toBe(home);
+    expect(pageTitle('  ')).toBe(home);
   });
 });
 

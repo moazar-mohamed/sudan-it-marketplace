@@ -1,4 +1,4 @@
-import { useMemo, useState, type MouseEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { AttentionBanner } from '../components/AttentionBanner';
 import { CompanyCreateModal } from '../components/CompanyCreateModal';
@@ -18,10 +18,12 @@ import {
 } from '../components/ui';
 import { companiesToCsv, csvFilename, downloadCsv } from '../data/csv';
 import { cityChoices, useCities } from '../data/cities';
+import { claimMissingNames } from '../data/companyNames';
 import { useCompanies, useProducts } from '../data/hooks';
 import { isStalledCompany, NO_PRODUCTS_GRACE_DAYS } from '../data/stats';
 import { COMPANY_FILTER_STATUSES, type Company, type CompanyFilterStatus } from '../data/types';
 import { useNow } from '../data/useNow';
+import { db } from '../firebase';
 import { useI18n } from '../i18n/I18nProvider';
 import { joinLocation, matchesQuery } from '../utils';
 
@@ -41,6 +43,13 @@ export function CompaniesPage() {
   const { t, number, date, locale } = useI18n();
   const companies = useCompanies();
   const navigate = useNavigate();
+  // Companies from before names were kept take theirs, once per visit.
+  const namesTaken = useRef(false);
+  useEffect(() => {
+    if (namesTaken.current || companies.data.length === 0) return;
+    namesTaken.current = true;
+    void claimMissingNames(db, companies.data).catch(() => undefined);
+  }, [companies.data]);
   // The filter lives in the URL (?status=active) so a dashboard card can link
   // straight to the list it counted.
   const [params, setParams] = useSearchParams();

@@ -23,6 +23,7 @@ import '../widgets/home_service_view.dart';
 import 'site_compare.dart';
 import 'site_detail_parts.dart';
 import 'site_look.dart';
+import '../../../products/presentation/product_condition_label.dart';
 
 /// The cards of sictm.net (`ProductCard`, `ServiceCard`, `CompanyCard` and the
 /// home's category card), in the app.
@@ -174,6 +175,18 @@ class SiteProductCard extends ConsumerWidget {
     final body = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        if (p.condition != 'new')
+          Padding(
+            padding: const EdgeInsets.only(bottom: 4),
+            child: SitePill(
+              key: ValueKey('card-condition-${p.id}'),
+              label: productConditionLabel(context, p.condition),
+              background: colors.warningSubtle,
+              foreground: colors.warningText,
+              fontSize: 11,
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 1),
+            ),
+          ),
         HighlightedText(
           p.name,
           query: highlight,
@@ -424,10 +437,19 @@ class SiteCompanyCard extends StatelessWidget {
 /// its category and the companies performing it, then the discount and what
 /// it starts from, and the heart.
 class SiteServiceCard extends ConsumerWidget {
-  const SiteServiceCard({super.key, required this.listing, this.highlight});
+  const SiteServiceCard({
+    super.key,
+    required this.listing,
+    this.highlight,
+    this.companyPage = false,
+  });
 
   final ServiceListing listing;
   final String? highlight;
+
+  /// On a company's own page: [listing] holds only that company's offer, so
+  /// the card shows its price (not "starts from") and no company name.
+  final bool companyPage;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -438,7 +460,7 @@ class SiteServiceCard extends ConsumerWidget {
       categoriesByIdProvider,
     )[service.categoryId];
     final color = siteCategoryColor(category, service.id);
-    final company = listing.leadCompany;
+    final company = companyPage ? null : listing.leadCompany;
     final others = listing.otherCompanies;
     final from = listing.startsFrom;
     final discount = listing.bestDiscount;
@@ -526,7 +548,7 @@ class SiteServiceCard extends ConsumerWidget {
                       const SizedBox(height: 4),
                       Text.rich(
                         TextSpan(
-                          text: '${l10n.siteStartsFrom} ',
+                          text: companyPage ? '' : '${l10n.siteStartsFrom} ',
                           style: AppTextStyles.caption.copyWith(
                             fontSize: 13,
                             color: colors.textSecondary,

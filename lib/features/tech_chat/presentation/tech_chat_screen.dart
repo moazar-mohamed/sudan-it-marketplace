@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/localization/error_messages.dart';
@@ -11,22 +12,15 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_dimensions.dart';
 import '../../../core/theme/app_text_styles.dart';
 import '../../../core/widgets/app_widgets.dart';
+import '../../chat_block/chat_block.dart';
 import '../../chats/domain/entities/chat_conversation.dart';
 import '../../chats/domain/entities/chat_message.dart';
 import '../../chats/presentation/chat_providers.dart';
 import '../../chats/presentation/widgets/message_bubble.dart';
-import '../../orders/domain/entities/order_entity.dart';
-import '../../orders/presentation/orders_providers.dart';
+import '../../chats/presentation/widgets/report_message.dart';
 import '../domain/tech_chat.dart';
 import 'tech_chat_providers.dart';
 import '../../../core/widgets/jump_to_latest.dart';
-
-/// True while the customer and the technician may still write (the rules
-/// close the conversation once the order is completed or cancelled).
-bool techChatIsOpen(OrderEntity order) =>
-    (order.technicianId ?? '').isNotEmpty &&
-    order.orderStatus != OrderStatus.completed &&
-    order.orderStatus != OrderStatus.cancelled;
 
 /// The conversation between an order's customer and its technician. The
 /// company opens it too, to read only.
@@ -77,7 +71,7 @@ class _TechChatScreenState extends ConsumerState<TechChatScreen> {
     if (mounted) _markingRead = false;
   }
 
-  Future<void> _send(OrderEntity order) async {
+  Future<void> _send(TechWork work) async {
     final role = widget.viewer.role;
     final text = _controller.text.trim();
     final uid = ref.read(currentUserIdProvider);
@@ -87,15 +81,17 @@ class _TechChatScreenState extends ConsumerState<TechChatScreen> {
     try {
       final messageId = await ref.read(techChatStoreProvider).send(
             orderId: widget.orderId,
-            companyId: order.companyId,
-            customerId: order.customerId,
-            productName: order.productName,
+            companyId: work.companyId,
+            customerId: work.customerId,
+            productName: work.name,
             senderId: uid,
             senderRole: role,
             senderName: role == TechChatRole.technician
-                ? (order.technicianName ?? '')
-                : order.customerName,
+                ? work.technicianName
+                : work.customerName,
             text: text,
+            serviceRequestId: work.serviceRequestId,
+            technicianId: work.technicianId,
             existing:
                 ref.read(techChatProvider(widget.orderId)).asData?.value != null,
           );
@@ -118,26 +114,86 @@ class _TechChatScreenState extends ConsumerState<TechChatScreen> {
     _controller.clear();
   }
 
+  /// The other side's message, from a long press: copy or report it.
+  Future<void> _openMessageTools(TechChatMessage message, String name) async {
+    final l10n = context.l10n;
+    final action = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      builder: (sheet) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.copy_outlined),
+              title: Text(l10n.chatActionCopy),
+              onTap: () => Navigator.pop(sheet, 'copy'),
+            ),
+            ListTile(
+              key: const ValueKey('message-action-report'),
+              leading: Icon(
+                Icons.flag_outlined,
+                color: context.colors.errorText,
+              ),
+              title: Text(
+                l10n.chatActionReport,
+                style: TextStyle(color: context.colors.errorText),
+              ),
+              onTap: () => Navigator.pop(sheet, 'report'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (!mounted || action == null) return;
+    if (action == 'copy') {
+      await Clipboard.setData(ClipboardData(text: message.text));
+      if (mounted) showAppSnackBar(context, l10n.chatCopied);
+      return;
+    }
+    await reportChatMessage(
+      context,
+      ref,
+      chatId: widget.orderId,
+      messageId: message.id,
+      text: message.text,
+      senderRole: message.senderRole.value,
+      otherName: name,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final order = ref.watch(orderStreamProvider(widget.orderId)).asData?.value;
-    final technicianName = (order?.technicianName ?? '').trim().isEmpty
+    final work = ref.watch(techWorkProvider(widget.orderId));
+    final technicianName = (work?.technicianName ?? '').trim().isEmpty
         ? l10n.tcTechnician
-        : order!.technicianName!.trim();
-    final customerName = (order?.customerName ?? '').trim().isEmpty
+        : work!.technicianName.trim();
+    final customerName = (work?.customerName ?? '').trim().isEmpty
         ? l10n.chatCustomerFallback
-        : order!.customerName.trim();
+        : work!.customerName.trim();
     final title = switch (widget.viewer) {
       TechChatViewer.customer => technicianName,
       TechChatViewer.technician => customerName,
       TechChatViewer.company => l10n.tcChatCustomerTechnician,
     };
-    final isOpen = order != null && techChatIsOpen(order);
+    final isOpen = work != null && work.isOpen;
     final writes = widget.viewer.role != null;
+    final isCustomer = widget.viewer == TechChatViewer.customer;
+    final pair = (
+      customerId: writes ? (work?.customerId ?? '') : '',
+      companyId: '',
+      technicianId: work?.technicianId ?? '',
+    );
+    // Only the customer blocks here; the technician sees it closed.
+    final blocked = chatBlockState(
+      ref.watch(chatBlockProvider(pair)).asData?.value,
+      isCustomer: isCustomer,
+      workOpen: false,
+    );
     final notice = !writes
         ? l10n.tcChatReadOnly
-        : (order != null && !isOpen ? l10n.tcChatClosed : l10n.tcChatNotice);
+        : (work != null && !isOpen ? l10n.tcChatClosed : l10n.tcChatNotice);
     final messagesAsync = ref.watch(techChatMessagesProvider(widget.orderId));
 
     return Scaffold(
@@ -146,9 +202,9 @@ class _TechChatScreenState extends ConsumerState<TechChatScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(title, maxLines: 1, overflow: TextOverflow.ellipsis),
-            if (order != null)
+            if (work != null)
               Text(
-                order.productName,
+                work.name,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: AppTextStyles.caption.copyWith(
@@ -157,6 +213,15 @@ class _TechChatScreenState extends ConsumerState<TechChatScreen> {
               ),
           ],
         ),
+        actions: [
+          if (isCustomer && work != null)
+            ChatBlockMenu(
+              pair: pair,
+              isCustomer: true,
+              name: title,
+              workOpen: isOpen,
+            ),
+        ],
       ),
       body: Column(
         children: [
@@ -235,6 +300,9 @@ class _TechChatScreenState extends ConsumerState<TechChatScreen> {
                         isPending: message.isPending,
                       ),
                       isMine: isMine,
+                      onLongPress: writes && !isMine
+                          ? () => _openMessageTools(message, title)
+                          : null,
                       mineLabel: writes ? null : name,
                       showSender: older == null ||
                           older.senderRole != message.senderRole,
@@ -244,7 +312,17 @@ class _TechChatScreenState extends ConsumerState<TechChatScreen> {
               },
             ),
           ),
-          if (writes && order != null && isOpen)
+          if (writes &&
+              work != null &&
+              isOpen &&
+              blocked != ChatBlockState.none)
+            ChatBlockedBar(
+              state: blocked,
+              pair: pair,
+              isCustomer: isCustomer,
+              name: title,
+            )
+          else if (writes && work != null && isOpen)
             AppBottomBar(
               padding: const EdgeInsets.fromLTRB(
                 AppSpacing.s12,
@@ -277,7 +355,7 @@ class _TechChatScreenState extends ConsumerState<TechChatScreen> {
                       foregroundColor: context.colors.onPrimary,
                     ),
                     tooltip: l10n.chatSend,
-                    onPressed: _sending ? null : () => _send(order),
+                    onPressed: _sending ? null : () => _send(work),
                     icon: _sending
                         ? const AppSpinner()
                         : const Icon(Icons.send_rounded),

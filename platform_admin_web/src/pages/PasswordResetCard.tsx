@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { requestPasswordReset } from '../auth/passwordReset';
-import { Icon } from '../components/Icon';
 import { useI18n } from '../i18n/I18nProvider';
+import { LoginHead } from './LoginHead';
 import type { TranslationKey } from '../i18n/dictionary';
 
 /** How long "Resend" stays unavailable after an e-mail was requested. */
@@ -105,20 +105,10 @@ export function PasswordResetCard({
 
   return (
     <form className="login__card" onSubmit={onSubmit} noValidate>
-      <span className="login__logo">
-        <Icon name="companies" size={26} />
-      </span>
-
       {sentTo ? (
-        <>
-          <h1>{t('login.reset.sentTitle')}</h1>
-          <p className="muted">{t('login.reset.sentBody', { email: sentTo })}</p>
-        </>
+        <LoginHead title={t('login.reset.sentTitle')} subtitle={t('login.reset.sentBody', { email: sentTo })} />
       ) : (
-        <>
-          <h1>{t('login.reset.title')}</h1>
-          <p className="muted">{t('login.reset.body')}</p>
-        </>
+        <LoginHead title={t('login.reset.title')} subtitle={t('login.reset.body')} />
       )}
 
       {error && (

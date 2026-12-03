@@ -28,6 +28,8 @@ import '../../customer_dashboard/presentation/site/site_look.dart';
 import '../../customer_dashboard/presentation/site/site_orders.dart';
 import 'manual_payment_screen.dart';
 import '../../../core/localization/l10n_extension.dart';
+import '../domain/entities/visit_slot.dart';
+import 'widgets/order_visit.dart';
 
 class CheckoutScreen extends ConsumerStatefulWidget {
   const CheckoutScreen({
@@ -54,7 +56,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
   bool _locationMissing = false;
 
   bool _includeInstallation = false;
-  static const double _standardDeliveryFee = 15000.0;
+  VisitSlot? _preferredVisit;
 
   /// Delivery can only be chosen when the product allows it; otherwise the
   /// order is collected from the company's pickup location.
@@ -65,7 +67,9 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
   /// an offer runs the customer pays the offer price.
   double get _unitPrice => widget.product.salePrice!;
 
-  double get _deliveryFee => _useDelivery ? _standardDeliveryFee : 0.0;
+  /// The platform adds no delivery charge (the fixed 15,000 was removed);
+  /// firestore.rules accepts only 0.
+  double get _deliveryFee => 0.0;
 
   /// Installation is only offered when the product supports it AND the
   /// customer chose Delivery; picking "No Delivery" hides it entirely.
@@ -224,6 +228,9 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
         ref.read(profileControllerProvider).asData?.value?.fullName ?? '',
         OrderLimits.customerName,
       ),
+      preferredVisit: _installationEligible && _includeInstallation
+          ? _preferredVisit
+          : null,
     );
 
     Navigator.of(context).push(
@@ -428,6 +435,31 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                 ],
                 onChanged: (v) => setState(() => _includeInstallation = v),
               ),
+              if (_includeInstallation) ...[
+                const SizedBox(height: 16),
+                SiteTileTitle(l10n.visitCheckoutTitle),
+                const SizedBox(height: 4),
+                SiteProse(l10n.visitCheckoutNote),
+                const SizedBox(height: 8),
+                AppButton.outlined(
+                  key: const ValueKey('checkout-visit'),
+                  expand: true,
+                  icon: Icons.schedule_outlined,
+                  label: _preferredVisit == null
+                      ? l10n.visitSuggestButton
+                      : visitLabel(l10n, _preferredVisit!),
+                  onPressed: () async {
+                    final slot = await showVisitPicker(
+                      context,
+                      title: l10n.visitSuggestTitle,
+                      initial: _preferredVisit,
+                    );
+                    if (slot != null && mounted) {
+                      setState(() => _preferredVisit = slot);
+                    }
+                  },
+                ),
+              ],
             ],
           ),
         ),
@@ -452,8 +484,6 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
                         ? '+${money(installationPrice)}'
                         : l10n.checkoutNotIncluded,
                   ),
-                if (_useDelivery)
-                  (l10n.checkoutDeliveryFee, money(_deliveryFee)),
               ],
               total: (l10n.checkoutFinalTotal, money(finalTotal)),
             ),

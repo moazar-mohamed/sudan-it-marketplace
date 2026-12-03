@@ -1,10 +1,12 @@
 import { useMemo, useState } from 'react';
+import { useAuth } from '../auth/AuthProvider';
 import { useCompanyData } from '../data/CompanyData';
 import { useCategoryLookup } from '../data/categories';
 import { ago, discountPercent, hasActiveOffer, money, parseNumber } from '../data/format';
 import {
   addCompanyService,
   createOwnService,
+  needsWork,
   nextRequestStatuses,
   removeOwnService,
   REQUEST_LABEL,
@@ -16,12 +18,15 @@ import {
   useCatalogServices,
   useCompanyServices,
   useServiceRequests,
+  waitsForPayment,
   type ServiceRequest,
 } from '../data/services';
 import type { CatalogService, CompanyService } from '../data/types';
 import { CategorySelect } from '../ui/CategorySelect';
+import { useTechnicians } from '../data/technicians';
 import { Icon } from '../ui/Icon';
 import { Banner, Chip, ConfirmDialog, Empty, Loading, Modal, PageHeader, Spinner, Switch, type Tone } from '../ui/kit';
+import { ServiceWork } from '../ui/ServiceWork';
 import { useToast } from '../ui/toast';
 import { t } from '../i18n';
 
@@ -33,6 +38,9 @@ export function ServicesPage() {
   const links = useCompanyServices(companyId);
   const catalog = useCatalogServices(companyId);
   const requests = useServiceRequests(companyId);
+  const technicians = useTechnicians(companyId);
+  const { state } = useAuth();
+  const senderName = state.status === 'authorized' ? state.profile.fullName || t('الشركة') : t('الشركة');
   const lookup = useCategoryLookup(categories);
   const toast = useToast();
   const [form, setForm] = useState<{ link?: CompanyService; service?: CatalogService } | null>(null);
@@ -46,7 +54,7 @@ export function ServicesPage() {
   const stopped = links.filter((l) => !l.isActive && byId.has(l.serviceId));
   const offeredIds = new Set(mine.map((l) => l.serviceId));
   const addable = catalog.filter((s) => !s.ownerCompanyId && !offeredIds.has(s.id));
-  const open = (requests ?? []).filter((r) => ['pending', 'accepted', 'in_progress'].includes(r.status));
+  const open = (requests ?? []).filter((r) => needsWork(r));
 
   const toggle = async (l: CompanyService, on: boolean) => {
     try { await setServiceActive(l, on); toast(on ? t('عادت الخدمة للعملاء') : t('أُوقفت الخدمة'), 'ok'); } catch { toast(t('تعذّر التحديث.'), 'err'); }
@@ -125,7 +133,7 @@ export function ServicesPage() {
           <div className="card-b stack" style={{ gap: 14 }}>
             {requests === null && <Spinner />}
             {requests !== null && open.length === 0 && <Empty icon="check" text={t('لا طلبات خدمة مفتوحة.')} />}
-            {open.map((r) => <RequestCard key={r.id} request={r} />)}
+            {open.map((r) => <RequestCard key={r.id} request={r} technicians={technicians} senderName={senderName} />)}
           </div>
         </section>
       </div>
@@ -193,7 +201,7 @@ function AddRow({ service, companyId, categoryLabel }: { service: CatalogService
   );
 }
 
-function RequestCard({ request: r }: { request: ServiceRequest }) {
+function RequestCard({ request: r, technicians, senderName }: { request: ServiceRequest; technicians: ReturnType<typeof useTechnicians>; senderName: string }) {
   const toast = useToast();
   const [busy, setBusy] = useState(false);
   const act = async (status: ServiceRequest['status']) => {
@@ -209,9 +217,10 @@ function RequestCard({ request: r }: { request: ServiceRequest }) {
       <div className="sub">{r.customerName || t('عميل')} · <span className="num">{r.contactPhone}</span> · {ago(r.createdAt)}</div>
       {r.details && <div style={{ fontSize: 13 }}>{r.details}</div>}
       {r.address && <div className="sub">{r.address}</div>}
+      <ServiceWork request={r} technicians={technicians} senderName={senderName} />
       <div className="row">
         {nextRequestStatuses(r.status).map((s) => (
-          <button key={s} type="button" disabled={busy} className={`btn sm grow ${s === 'rejected' ? 'd' : 'p'}`} onClick={() => void act(s)}>{ACTION_LABEL[s]}</button>
+          <button key={s} type="button" disabled={busy || (s === 'in_progress' && waitsForPayment(r))} className={`btn sm grow ${s === 'rejected' ? 'd' : 'p'}`} onClick={() => void act(s)}>{ACTION_LABEL[s]}</button>
         ))}
       </div>
     </div>

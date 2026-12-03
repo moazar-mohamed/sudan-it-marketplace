@@ -1,6 +1,9 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import { VisitPicker } from '../components/VisitPicker';
+import type { VisitPeriod } from '../data/visit';
 import type { ChangeEvent, FormEvent } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { AccountCard } from '../components/AccountCard';
 import { EmptyState, ErrorState, Skeleton } from '../components/Bits';
 import { CompanyLogo } from '../components/CompanyCard';
 import { Icon, PATHS } from '../components/Icon';
@@ -21,11 +24,10 @@ import {
   OrderRefused,
   pickupLabel,
   placeOrder,
-  STANDARD_DELIVERY_FEE,
 } from '../data/orders';
-import { displayPhone, parsePhone, toE164 } from '../data/phone';
+import { parsePhone, toE164 } from '../data/phone';
 import { prepareReceipt, ReceiptProblem } from '../data/receiptImage';
-import type { Company, OrderDraft, PaymentAccount, Product, ReceiptImage } from '../data/types';
+import type { Company, OrderDraft, Product, ReceiptImage } from '../data/types';
 import { cityName } from '../data/cities';
 import { t } from '../i18n';
 
@@ -68,6 +70,8 @@ function CheckoutForm({
   const [mapOpen, setMapOpen] = useState(false);
   const [phone, setPhone] = useState(parsePhone(initial?.contactPhone ?? profile.phone));
   const [installation, setInstallation] = useState(initial?.installationSelected ?? false);
+  const [visitDate, setVisitDate] = useState(initial?.preferredVisit?.date ?? '');
+  const [visitPeriod, setVisitPeriod] = useState<VisitPeriod | ''>(initial?.preferredVisit?.period ?? '');
   const [pickupIndex, setPickupIndex] = useState(0);
   const [error, setError] = useState('');
 
@@ -78,7 +82,8 @@ function CheckoutForm({
 
   const unitPrice = salePrice(product)!;
   const subtotal = unitPrice * quantity;
-  const deliveryFee = useDelivery ? STANDARD_DELIVERY_FEE : 0;
+  // The platform adds no delivery charge (the fixed 15,000 was removed).
+  const deliveryFee = 0;
   const installationEligible = useDelivery && product.isInstallationAvailable;
   const installationPrice = product.installationPrice ?? 0;
   const installationFee = installationEligible && installation ? installationPrice : 0;
@@ -115,6 +120,7 @@ function CheckoutForm({
       deliveryCityId: useDelivery ? cityId : null,
       contactPhone: toE164(phone),
       deliveryMethod: useDelivery ? 'delivery' : 'pickup',
+      preferredVisit: installationEligible && installation && visitDate && visitPeriod ? { date: visitDate, period: visitPeriod } : null,
     });
   }
 
@@ -225,6 +231,13 @@ function CheckoutForm({
               <span>+{money(installationPrice)}</span>
             </label>
           </div>
+          {installation && (
+            <div style={{ marginTop: 16 }}>
+              <h3 className="pmeta" style={{ margin: 0 }}>{t('موعد مناسب لزيارة الفني (اختياري)')}</h3>
+              <p className="pmeta" style={{ margin: '4px 0 0' }}>{t('الشركة تثبّت الموعد النهائي وتخبرك به.')}</p>
+              <VisitPicker date={visitDate} period={visitPeriod} onChange={(d, p) => { setVisitDate(d); setVisitPeriod(d ? p : ''); }} />
+            </div>
+          )}
         </section>
       )}
 
@@ -233,7 +246,6 @@ function CheckoutForm({
         <dl className="specs">
           <div><dt>{t('إجمالي المنتج (')}{piecesCount(quantity)}{')'}</dt><dd>{money(subtotal)}</dd></div>
           {installationEligible && <div><dt>{t('خدمة التركيب')}</dt><dd>{installation ? `+${money(installationPrice)}` : t('غير مشمول')}</dd></div>}
-          {useDelivery && <div><dt>{t('رسوم التوصيل')}</dt><dd>{money(deliveryFee)}</dd></div>}
           <div className="total-row"><dt>{t('الإجمالي النهائي')}</dt><dd>{money(total)}</dd></div>
         </dl>
       </section>
@@ -258,35 +270,6 @@ function CheckoutForm({
         </Suspense>
       )}
     </form>
-  );
-}
-
-function AccountCard({ account }: { account: PaymentAccount }) {
-  const [copied, setCopied] = useState('');
-  function copy(text: string, label: string) {
-    void navigator.clipboard?.writeText(text).then(() => {
-      setCopied(label);
-      setTimeout(() => setCopied(''), 2000);
-    });
-  }
-  return (
-    <article className="tile account">
-      <strong>{account.bankName}</strong>
-      {account.accountName && <div className="kv"><span className="pmeta">{t('اسم الحساب')}</span><span>{account.accountName}</span></div>}
-      <div className="kv">
-        <span className="pmeta">{t('رقم الحساب / MBAN')}</span>
-        <span dir="ltr">{account.accountNumber}</span>
-        <button type="button" className="link-btn" onClick={() => copy(account.accountNumber, t('رقم الحساب'))}>{t('نسخ')}</button>
-      </div>
-      {account.phoneNumber && (
-        <div className="kv">
-          <span className="pmeta">{t('رقم الهاتف المعرّف')}</span>
-          <span dir="ltr">{displayPhone(account.phoneNumber)}</span>
-          <button type="button" className="link-btn" onClick={() => copy(account.phoneNumber, t('رقم الهاتف'))}>{t('نسخ')}</button>
-        </div>
-      )}
-      {copied && <div className="ok-text" role="status">{t('تم نسخ')}{' '}{copied}</div>}
-    </article>
   );
 }
 

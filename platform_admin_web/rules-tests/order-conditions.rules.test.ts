@@ -37,8 +37,8 @@ afterAll(async () => {
   await env?.cleanup();
 });
 
-/** Keep in step with CheckoutScreen._standardDeliveryFee and firestore.rules. */
-const DELIVERY_FEE = 15000;
+/** The platform adds no delivery charge since 2026-11-26. */
+const DELIVERY_FEE = 0;
 const PRICE = 100000;
 const INSTALLATION = 5000;
 const COMPANY = 'Alpha Tech';

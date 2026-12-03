@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { FirebaseError } from 'firebase/app';
 import {
+  Bytes,
   collection,
+  deleteField,
   doc,
   getDoc,
   getDocs,
@@ -23,7 +25,8 @@ import type { Loaded } from './hooks';
 import { mapConversation, mapMessage } from './mappers';
 import { pushChatMessage } from './pushRelay';
 import { useRetryKey } from './retry';
-import type { ChatMessage, Conversation, Order, Product } from './types';
+import { formatDate } from './format';
+import type { ChatMessage, ChatRole, Conversation, Order, Product } from './types';
 import { t } from '../i18n';
 
 // Port of firestore_chats_remote_data_source.dart, except that a conversation
@@ -41,11 +44,41 @@ const refusal = (error: unknown): string => (error instanceof FirebaseError ? er
 
 export const isInquiry = (c: Conversation): boolean => c.orderId === null && c.serviceRequestId === null;
 
+/** The customer's general conversation with a company: about nothing in particular. */
+export const isCompanyChat = (c: Conversation): boolean =>
+  isInquiry(c) && c.productId === null && c.companyServiceId === null;
+
 /** What the conversation is about: the service name, or the product name. */
 export const chatSubject = (c: Conversation): string =>
   c.orderId !== null || c.productId !== null ? c.productName : c.serviceName;
 
 export const activityAt = (c: Conversation): Date => c.lastMessageAt ?? c.createdAt;
+
+const dayKey = (d: Date): string => `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
+
+/** The separator above a day's messages: «اليوم», «أمس», or the date. */
+export function dayLabel(value: Date, now = new Date()): string {
+  const yesterday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
+  if (dayKey(value) === dayKey(now)) return t('اليوم');
+  if (dayKey(value) === dayKey(yesterday)) return t('أمس');
+  return formatDate(value);
+}
+
+/**
+ * The first message the reader had not seen when they opened the chat: the
+ * other side's, after their last read. Null when there is none (or never read
+ * and nothing from the other side).
+ */
+export function firstUnreadId(
+  messages: { id: string; senderRole: ChatRole; createdAt: Date }[],
+  mine: ChatRole,
+  lastReadAt: Date | null,
+): string | null {
+  for (const m of messages) {
+    if (m.senderRole !== mine && (lastReadAt === null || m.createdAt > lastReadAt)) return m.id;
+  }
+  return null;
+}
 
 /** The company wrote last and the customer has not opened it since. */
 export function isUnread(c: Conversation): boolean {
@@ -169,7 +202,27 @@ export function useMessages(chatId: string): MessagesState {
 }
 
 /** The message and the conversation's "last message" go together: the rules require both. */
-export async function sendMessage(conversation: Conversation, senderId: string, text: string): Promise<void> {
+/** How long after sending a message its sender may still edit it (as firestore.rules). */
+export const EDIT_WINDOW_MS = 15 * 60_000;
+
+/** The text of a picture sent without a caption (what previews and pushes show). */
+export const IMAGE_ONLY_TEXT = '📷 صورة';
+
+/** The start of a message as a reply quotes it (the rules allow 200 characters). */
+export const replyExcerpt = (text: string): string => (text.length > 140 ? `${text.slice(0, 140)}…` : text);
+
+/** Whether [message] (the reader's own when [mine]) can still be edited. */
+export const canEditMessage = (message: ChatMessage, mine: boolean, now = Date.now()): boolean =>
+  mine && !message.deleted && !message.pending && now - message.createdAt.getTime() < EDIT_WINDOW_MS;
+
+export async function sendMessage(
+  conversation: Pick<Conversation, 'id' | 'customerName'>,
+  senderId: string,
+  text: string,
+  replyTo: ChatMessage | null = null,
+  image: { bytes: Uint8Array; width: number; height: number } | null = null,
+): Promise<void> {
+  if (image && text.trim() === '') text = IMAGE_ONLY_TEXT;
   const chatRef = doc(db, 'chats', conversation.id);
   const messageRef = doc(collection(chatRef, 'messages'));
   const batch = writeBatch(db);
@@ -180,6 +233,10 @@ export async function sendMessage(conversation: Conversation, senderId: string, 
     senderName: conversation.customerName,
     text,
     createdAt: serverTimestamp(),
+    ...(replyTo
+      ? { replyTo: { id: replyTo.id, text: replyExcerpt(replyTo.text), senderRole: replyTo.senderRole } }
+      : {}),
+    ...(image ? { image: Bytes.fromUint8Array(image.bytes), imageWidth: image.width, imageHeight: image.height } : {}),
   });
   batch.update(chatRef, {
     lastMessageId: messageRef.id,
@@ -201,6 +258,55 @@ export async function sendMessage(conversation: Conversation, senderId: string, 
   // The company's admins get it on their phones and browsers (best effort).
   void pushChatMessage(conversation.id, messageRef.id);
 }
+
+/**
+ * Edits (text) or deletes (null) the customer's own message, keeping the text
+ * it replaces in its history for Platform Admin, and the chat's preview when
+ * it is the last message.
+ */
+async function reviseMessage(conversation: Conversation, message: ChatMessage, text: string | null): Promise<void> {
+  const chatRef = doc(db, 'chats', conversation.id);
+  const messageRef = doc(chatRef, 'messages', message.id);
+  const count = message.editCount + 1;
+  const batch = writeBatch(db);
+  batch.update(
+    messageRef,
+    text === null
+      ? {
+          deleted: true,
+          deletedAt: serverTimestamp(),
+          text: '',
+          editCount: count,
+          // A picture goes with the message.
+          ...(message.image ? { image: deleteField(), imageWidth: deleteField(), imageHeight: deleteField() } : {}),
+        }
+      : { text, editedAt: serverTimestamp(), editCount: count },
+  );
+  batch.set(doc(messageRef, 'history', String(count)), {
+    text: message.text,
+    kind: text === null ? 'delete' : 'edit',
+    at: serverTimestamp(),
+    by: message.senderId,
+  });
+  if (conversation.lastMessageId === message.id) batch.update(chatRef, { lastMessageText: text ?? '' });
+  try {
+    await batch.commit();
+  } catch (error) {
+    throw new ChatRefused(
+      refusal(error) === 'permission-denied'
+        ? text === null
+          ? t('تعذر حذف الرسالة.')
+          : t('انتهت مدة التعديل (15 دقيقة).')
+        : t('تعذر حفظ التغيير. يرجى المحاولة مرة أخرى.'),
+    );
+  }
+}
+
+export const editMessage = (conversation: Conversation, message: ChatMessage, text: string): Promise<void> =>
+  reviseMessage(conversation, message, text);
+
+export const deleteMessage = (conversation: Conversation, message: ChatMessage): Promise<void> =>
+  reviseMessage(conversation, message, null);
 
 /** Best effort: a failure only leaves the unread mark until it is opened again. */
 export const markRead = (chatId: string): Promise<void> =>
@@ -266,6 +372,19 @@ export const openServiceInquiry = (
     customerName: customerName.slice(0, CUSTOMER_NAME_MAX),
     companyId,
     companyName,
+  });
+
+/** The customer's one general conversation with a company («تواصل» on its page); asking again reopens it. */
+export const openCompanyChat = (
+  customerId: string,
+  customerName: string,
+  company: { id: string; name: string },
+): Promise<string> =>
+  openChat(`${customerId}_company_${company.id}`, {
+    customerId,
+    customerName: customerName.slice(0, CUSTOMER_NAME_MAX),
+    companyId: company.id,
+    companyName: company.name,
   });
 
 /** An order placed before conversations existed gets its one on first use. */

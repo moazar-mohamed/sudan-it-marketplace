@@ -2,6 +2,7 @@
   "hosting": {
     "site": "sudan-it-market",
     "public": "customer_web/dist",
+    "cleanUrls": true,
     "ignore": ["firebase.json", "**/.*", "**/node_modules/**"],
     "rewrites": [
       {

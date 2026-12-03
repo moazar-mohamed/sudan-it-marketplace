@@ -15,7 +15,7 @@ import {
 import { db } from '../firebase';
 import { mapOrder } from './mappers';
 import { nextStock, type StockMode } from './stock';
-import type { OfferBadge, Order, Product, ProductStatus } from './types';
+import type { OfferBadge, Order, Product, ProductStatus, ProductCondition } from './types';
 import { usdPrice } from './usdPricing';
 
 export interface ProductDraft {
@@ -36,6 +36,9 @@ export interface ProductDraft {
   status: ProductStatus;
   sku: string;
   lowStockThreshold: number | null;
+  condition: ProductCondition;
+  /** 0 = no warranty. */
+  warrantyMonths: number;
   /**
    * A product priced in dollars: what the company typed, beside the pounds in
    * price / installationPrice, and the rate those were worked out with. All
@@ -95,6 +98,8 @@ export async function createProduct(
     status: draft.status,
     sku: draft.sku.trim(),
     lowStockThreshold: draft.lowStockThreshold,
+    condition: draft.condition,
+    warrantyMonths: draft.warrantyMonths,
     description: draft.description.trim(),
     specifications: cleanSpecs(draft.specifications),
     specificationsOrder: Object.keys(cleanSpecs(draft.specifications)),
@@ -145,6 +150,8 @@ export async function updateProductFields(
   if (changes.status !== undefined) fields.status = changes.status;
   if (changes.sku !== undefined) fields.sku = changes.sku.trim();
   if (changes.lowStockThreshold !== undefined) fields.lowStockThreshold = changes.lowStockThreshold;
+  if (changes.condition !== undefined) fields.condition = changes.condition;
+  if (changes.warrantyMonths !== undefined) fields.warrantyMonths = changes.warrantyMonths;
   if (changes.isDeliveryAvailable !== undefined) fields.isDeliveryAvailable = changes.isDeliveryAvailable;
   if (changes.isInstallationAvailable !== undefined) {
     fields.isInstallationAvailable = changes.isInstallationAvailable;

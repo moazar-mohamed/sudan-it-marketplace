@@ -42,8 +42,8 @@ import { confirmPayment, placeOrder } from './support/checkout';
 let env: RulesTestEnvironment;
 
 const HOUR = 60 * 60 * 1000;
-/** Keep in step with CheckoutScreen._standardDeliveryFee and firestore.rules. */
-const DELIVERY_FEE = 15000;
+/** The platform adds no delivery charge since 2026-11-26. */
+const DELIVERY_FEE = 0;
 
 beforeAll(async () => {
   env = await initializeTestEnvironment({
@@ -803,5 +803,72 @@ describe('racing writes', () => {
         expect(order).toMatchObject({ orderStatus: 'processing', paymentStatus: 'confirmed', stockReserved: true });
       }
     }
+  });
+});
+
+describe('the customer asks to cancel; the company accepts or declines', () => {
+  const ask = (uid: string, orderId: string, note = 'Changed my mind', extra: Record<string, unknown> = {}) =>
+    updateDoc(doc(as(uid), 'orders', orderId), {
+      cancelRequestStatus: 'pending',
+      cancelRequestNote: note,
+      cancelRequestedAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+      ...extra,
+    });
+  const decline = (uid: string, orderId: string, reply = 'Already shipped to the courier') =>
+    updateDoc(doc(as(uid), 'orders', orderId), {
+      cancelRequestStatus: 'declined',
+      cancelRequestReply: reply,
+      cancelRequestDecidedAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+
+  it('the customer asks while the order is Processing, waiting or paid, with a reason', async () => {
+    await seedOrder('w');
+    await seedOrder('p', { paymentStatus: 'confirmed' });
+    await assertSucceeds(ask('cust1', 'w'));
+    await assertSucceeds(ask('cust1', 'p'));
+    expect(await stored('orders/w')).toMatchObject({ cancelRequestStatus: 'pending', cancelRequestNote: 'Changed my mind' });
+  });
+
+  it('not without a reason, not twice while waiting, not once it has left, not for someone else', async () => {
+    await seedOrder('o1');
+    await assertFails(ask('cust1', 'o1', ''));
+    await assertFails(ask('cust1', 'o1', 'x'.repeat(301)));
+    await assertSucceeds(ask('cust1', 'o1'));
+    await assertFails(ask('cust1', 'o1', 'again'));
+    await seedOrder('out', { orderStatus: 'out_for_delivery' });
+    await assertFails(ask('cust1', 'out'));
+    await seedOrder('mine');
+    await assertFails(ask('ca1', 'mine'));
+    await assertFails(ask('cust1', 'mine', 'ok', { orderStatus: 'cancelled' }));
+  });
+
+  it('the company accepts: the order is cancelled with the customer_request reason, stock goes back', async () => {
+    await seedOrder('o1', { paymentStatus: 'confirmed', cancelRequestStatus: 'pending', cancelRequestNote: 'x' });
+    const before = await stock();
+    await assertSucceeds(cancel('ca1', 'o1', { reason: 'customer_request' }));
+    expect(await stored('orders/o1')).toMatchObject({ orderStatus: 'cancelled', cancelReason: 'customer_request' });
+    expect(await stock()).toBe((before as number) + 2);
+  });
+
+  it('customer_request is only for an order whose customer asked', async () => {
+    await seedOrder('o1');
+    await assertFails(cancel('ca1', 'o1', { reason: 'customer_request' }));
+  });
+
+  it('the company declines with a reason; then the customer may ask again', async () => {
+    await seedOrder('o1', { cancelRequestStatus: 'pending', cancelRequestNote: 'x' });
+    await assertFails(decline('ca1', 'o1', ''));
+    await assertFails(decline('ca2', 'o1'));
+    await assertFails(decline('cust1', 'o1'));
+    await assertSucceeds(decline('ca1', 'o1'));
+    expect(await stored('orders/o1')).toMatchObject({ cancelRequestStatus: 'declined' });
+    await assertSucceeds(ask('cust1', 'o1', 'Please, it is urgent'));
+  });
+
+  it('nothing to decline when nobody asked', async () => {
+    await seedOrder('o1');
+    await assertFails(decline('ca1', 'o1'));
   });
 });

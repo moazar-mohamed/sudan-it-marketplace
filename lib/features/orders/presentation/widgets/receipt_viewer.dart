@@ -7,6 +7,7 @@ import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_dimensions.dart';
 import '../../../../core/theme/app_text_styles.dart';
 import '../../../../core/widgets/app_widgets.dart';
+import '../../../service_requests/presentation/service_work.dart';
 import '../orders_providers.dart';
 
 /// "View receipt" button for an order's payment card. Shown to the customer and
@@ -14,9 +15,15 @@ import '../orders_providers.dart';
 /// image is NOT loaded with the order: it is fetched when the button is tapped,
 /// which keeps order screens light and saves database reads.
 class ReceiptViewButton extends StatelessWidget {
-  const ReceiptViewButton({super.key, required this.orderId});
+  const ReceiptViewButton({
+    super.key,
+    required this.orderId,
+    this.ofService = false,
+  });
 
+  /// The order's id, or the service request's when [ofService].
   final String orderId;
+  final bool ofService;
 
   @override
   Widget build(BuildContext context) {
@@ -29,7 +36,10 @@ class ReceiptViewButton extends StatelessWidget {
         expand: true,
         onPressed: () => Navigator.of(context).push(
           MaterialPageRoute<void>(
-            builder: (_) => ReceiptViewerScreen(orderId: orderId),
+            builder: (_) => ReceiptViewerScreen(
+              orderId: orderId,
+              ofService: ofService,
+            ),
           ),
         ),
       ),
@@ -42,14 +52,22 @@ class ReceiptViewButton extends StatelessWidget {
 /// a clean "no image" message for orders placed before receipts were stored,
 /// and lets the reader pinch-zoom.
 class ReceiptViewerScreen extends ConsumerWidget {
-  const ReceiptViewerScreen({super.key, required this.orderId});
+  const ReceiptViewerScreen({
+    super.key,
+    required this.orderId,
+    this.ofService = false,
+  });
 
   final String orderId;
+  final bool ofService;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
-    final receipt = ref.watch(orderReceiptProvider(orderId));
+    final provider = ofService
+        ? serviceReceiptProvider(orderId)
+        : orderReceiptProvider(orderId);
+    final receipt = ref.watch(provider);
 
     return Scaffold(
       appBar: AppBar(title: Text(l10n.receiptViewTitle)),
@@ -57,7 +75,7 @@ class ReceiptViewerScreen extends ConsumerWidget {
         loading: () => const AppLoadingState(),
         error: (error, _) => AppErrorState(
           message: localizedErrorMessage(l10n, error),
-          onRetry: () => ref.invalidate(orderReceiptProvider(orderId)),
+          onRetry: () => ref.invalidate(provider),
         ),
         data: (data) {
           if (data == null) {

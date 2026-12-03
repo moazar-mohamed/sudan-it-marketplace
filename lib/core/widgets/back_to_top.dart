@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
 
 import '../localization/l10n_extension.dart';
 import '../theme/app_colors.dart';
@@ -58,10 +59,23 @@ class _BackToTopState extends State<BackToTop> {
         ? (m.pixels / m.maxScrollExtent).clamp(0.0, 1.0)
         : 0.0;
     if (visible != _visible || (progress - _progress).abs() > 0.01) {
-      setState(() {
-        _visible = visible;
-        _progress = progress;
-      });
+      void apply() {
+        if (!mounted) return;
+        setState(() {
+          _visible = visible;
+          _progress = progress;
+        });
+      }
+
+      // A list that changes its length corrects its scroll while it is laid
+      // out, when nothing may be rebuilt: the button follows after the frame.
+      final binding = WidgetsBinding.instance;
+      if (binding.schedulerPhase == SchedulerPhase.persistentCallbacks) {
+        binding.addPostFrameCallback((_) => apply());
+        binding.ensureVisualUpdate();
+      } else {
+        apply();
+      }
     }
     return false;
   }

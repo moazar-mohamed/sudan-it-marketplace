@@ -45,7 +45,7 @@ export function LoginPage() {
   return (
     <AuthCard
       title={t('تسجيل الدخول')}
-      subtitle={next.startsWith('/checkout/') ? t('سجّل الدخول أو أنشئ حسابًا لإتمام طلبك. يبقى طلبك كما هو.') : t('مرحبًا بعودتك. سجّل الدخول للمتابعة.')}
+      subtitle={next.startsWith('/join-company') ? t('سجّل الدخول أو أنشئ حسابًا لتقديم طلب تسجيل شركتك.') : next.startsWith('/checkout/') ? t('سجّل الدخول أو أنشئ حسابًا لإتمام طلبك. يبقى طلبك كما هو.') : t('مرحبًا بعودتك. سجّل الدخول للمتابعة.')}
       back={next}
     >
       <form onSubmit={submit}>

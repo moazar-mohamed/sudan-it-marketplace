@@ -130,6 +130,8 @@ export function useRunner() {
             ? t('error.actionPermission')
             : code === 'image-upload-failed'
               ? t('image.uploadFailed')
+              : code === 'company/name-taken'
+                ? t('companies.error.nameTaken')
               : code === 'company-account/email-in-use'
                 ? t('companies.error.emailInUse')
                 : code === 'company-account/invalid-email'

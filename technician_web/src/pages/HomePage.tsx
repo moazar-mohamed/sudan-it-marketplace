@@ -1,3 +1,4 @@
+import { visitLabel } from '../data/visit';
 import { Link } from 'react-router-dom';
 import { useProfile } from '../auth/AuthProvider';
 import { setAvailability } from '../data/actions';
@@ -150,6 +151,7 @@ export default function HomePage() {
                         {job.productName}
                       </span>
                       <span className="ell" style={{ fontSize: 13, color: 'var(--muted)' }}>
+                        {job.visit ? `${visitLabel(job.visit)} · ` : ''}
                         {placeOf(job)}
                         {km !== null ? ` · ${t('{0} كم', formatKm(km))}` : ''}
                       </span>
@@ -185,6 +187,11 @@ function NextJobCard({ job, km }: { job: Job; km: number | null }) {
       <Link to={`/jobs/${job.id}`} style={{ color: 'var(--text)' }}>
         <h2 style={{ fontSize: 18, fontWeight: 800, lineHeight: 1.4 }}>{job.productName}</h2>
         <p style={{ marginTop: 2, fontSize: 14, color: 'var(--muted)' }}>{placeOf(job)}</p>
+        {job.visit && (
+          <p className="row visit-line" style={{ gap: 4, marginTop: 4 }}>
+            <Icon name="clock" small /> {t('الموعد: {0}', visitLabel(job.visit))}
+          </p>
+        )}
       </Link>
       <JobSteps job={job} />
       {flow.label ? (
@@ -221,7 +228,7 @@ function NextJobCard({ job, km }: { job: Job; km: number | null }) {
             {t('اتصال')}
           </button>
         )}
-        <Link className="btn-line" to={`/chats/${job.id}`}>
+        <Link className="btn-line" to={job.kind === 'service' ? `/jobs/${job.id}/customer` : `/chats/${job.id}`}>
           <Icon name="chat" small />
           {t('محادثة')}
         </Link>

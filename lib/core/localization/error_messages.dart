@@ -78,6 +78,7 @@ String _appException(AppLocalizations l10n, AppException error) {
     AppErrorCode.technicianDeactivateFailed =>
       _withReason(l10n.technicianDeactivateFailed, error.reason),
     AppErrorCode.companyUpdateDenied => l10n.companyUpdateDenied,
+    AppErrorCode.companyNameTaken => l10n.companyNameTaken,
     AppErrorCode.companyUpdateFailed => l10n.companyUpdateFailed,
     AppErrorCode.serviceRequestCreateDenied =>
       l10n.serviceRequestCreateDenied,

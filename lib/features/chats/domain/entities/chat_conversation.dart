@@ -52,6 +52,11 @@ class ChatConversation {
   static String serviceInquiryId(String customerId, String companyServiceId) =>
       '${customerId}_service_$companyServiceId';
 
+  /// The conversation id of [customerId]'s general chat with one company
+  /// (the «تواصل» button on the company page).
+  static String companyChatId(String customerId, String companyId) =>
+      '${customerId}_company_$companyId';
+
   final String id;
   final String? serviceRequestId;
   final String? orderId;
@@ -82,6 +87,11 @@ class ChatConversation {
 
   /// A question asked before ordering: no order or request behind it yet.
   bool get isInquiry => orderId == null && serviceRequestId == null;
+
+  /// The customer's general chat with the company: about nothing in
+  /// particular, so it has no subject.
+  bool get isCompanyChat =>
+      isInquiry && productId == null && companyServiceId == null;
 
   /// What the conversation is about: the service name, or the product name.
   String get subjectLabel =>

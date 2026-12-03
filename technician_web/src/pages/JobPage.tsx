@@ -1,3 +1,4 @@
+import { visitLabel } from '../data/visit';
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { collection, onSnapshot } from 'firebase/firestore';
@@ -5,7 +6,7 @@ import { db } from '../firebase';
 import { useProfile } from '../auth/AuthProvider';
 import { addNote, deleteNote, markNoticeRead } from '../data/actions';
 import { arrived, dateTime, dayMonthTime, dayTime, sdg } from '../data/format';
-import { chatUnread, completedAt, directionsUrl, formatKm, initial, jobDistanceKm, jobPoint, shortId } from '../data/jobs';
+import { chatUnread, completedAt, directionsUrl, formatKm, initial, jobDistanceKm, jobPoint, shortId, techChatId } from '../data/jobs';
 import { mapNote } from '../data/mappers';
 import { useJob, useTechData } from '../data/TechData';
 import { NOTE_MAX, type Job, type Note } from '../data/types';
@@ -60,6 +61,7 @@ function JobDetails({ job }: { job: Job }) {
   const cancelled = job.orderStatus === 'cancelled';
   const completed = job.orderStatus === 'completed';
   const waiting = !cancelled && !completed && job.paymentStatus !== 'confirmed';
+  const service = job.kind === 'service';
   const pickup = job.deliveryMethod === 'pickup';
   const directions = directionsUrl(job);
   const chat = chats[job.id];
@@ -80,10 +82,10 @@ function JobDetails({ job }: { job: Job }) {
         <BackButton to="/jobs" label={t('رجوع إلى المهام')} />
         <div className="bar-title">
           <h1 style={{ fontSize: 17 }}>
-            {t('مهمة تركيب')} <span className="num">#{shortId(job.id)}</span>
+            {service ? t('طلب خدمة') : t('مهمة تركيب')} <span className="num">#{shortId(job.id)}</span>
           </h1>
           <p>
-            {arrived(job.createdAt)} · {job.paymentStatus === 'confirmed' ? t('الدفع مؤكد') : t('بانتظار تأكيد الدفع')}
+            {arrived(job.createdAt)} · {service && job.payAfter ? t('الدفع بعد الإكمال') : job.paymentStatus === 'confirmed' ? t('الدفع مؤكد') : t('بانتظار تأكيد الدفع')}
           </p>
         </div>
         <StatusBadge job={job} short onBar />
@@ -96,7 +98,7 @@ function JobDetails({ job }: { job: Job }) {
               <Icon name="close" />
             </span>
             <div>
-              <div style={{ fontSize: 16, fontWeight: 800, color: 'var(--err-ink)' }}>{t('ألغت الشركة هذه المهمة')}</div>
+              <div style={{ fontSize: 16, fontWeight: 800, color: 'var(--err-ink)' }}>{service ? t('أُلغي هذا الطلب') : t('ألغت الشركة هذه المهمة')}</div>
               {job.cancelNote && <div style={{ fontSize: 14, lineHeight: 1.6 }}>{t('ملاحظة الشركة: {0}', job.cancelNote)}</div>}
               <div style={{ fontSize: 13, color: 'var(--muted)', marginTop: 2 }}>
                 {dayMonthTime(job.cancelledAt ?? job.updatedAt ?? job.createdAt)} · {t('لا تحتاج للذهاب إلى العميل')}
@@ -111,6 +113,16 @@ function JobDetails({ job }: { job: Job }) {
               {t('تقدّم المهمة')}
             </h2>
             <JobSteps job={job} large />
+          </section>
+        )}
+
+        {!cancelled && (
+          <section className="card visit-card" aria-label={t('موعد الزيارة')} style={{ padding: '12px 14px', display: 'flex', alignItems: 'center', gap: 10 }}>
+            <Icon name="clock" />
+            <span className="minw">
+              <span style={{ display: 'block', fontSize: 13, color: 'var(--muted)' }}>{t('موعد الزيارة')}</span>
+              <strong style={{ fontSize: 16 }}>{job.visit ? visitLabel(job.visit) : t('لم تحدده الشركة بعد')}</strong>
+            </span>
           </section>
         )}
 
@@ -183,24 +195,24 @@ function JobDetails({ job }: { job: Job }) {
 
         <section className="card card-b stack" aria-labelledby="t-job" style={{ gap: 12 }}>
           <h2 id="t-job" className="sec">
-            {t('ماذا ستركّب')}
+            {service ? t('الخدمة المطلوبة') : t('ماذا ستركّب')}
           </h2>
           <div className="row" style={{ gap: 12 }}>
             <span className="tile" style={{ width: 56, height: 56, borderRadius: 16 }}>
-              <Icon name="box" />
+              <Icon name={service ? 'wrench' : 'box'} />
             </span>
             <div className="minw">
               <div style={{ fontSize: 16, fontWeight: 800, lineHeight: 1.4 }}>{job.productName}</div>
-              <div style={{ fontSize: 14, color: 'var(--muted)' }}>
-                {t('الكمية: {0}', job.quantity)} · {pickup ? t('استلام من الشركة وتركيب') : t('توصيل وتركيب')}
+              <div style={{ fontSize: 14, color: 'var(--muted)', whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>
+                {service ? job.details : <>{t('الكمية: {0}', job.quantity)} · {pickup ? t('استلام من الشركة وتركيب') : t('توصيل وتركيب')}</>}
               </div>
             </div>
           </div>
           <dl className="grid2" style={{ margin: 0 }}>
             <div style={{ background: 'var(--surface-2)', borderRadius: 12, padding: '10px 12px' }}>
-              <dt style={{ fontSize: 12, color: 'var(--muted)' }}>{t('رسوم التركيب')}</dt>
+              <dt style={{ fontSize: 12, color: 'var(--muted)' }}>{service ? t('السعر المتفق عليه') : t('رسوم التركيب')}</dt>
               <dd dir="ltr" style={{ margin: 0, fontSize: 17, fontWeight: 800, color: 'var(--action)', textAlign: 'end' }}>
-                {sdg(job.installationFee)}
+                {service ? (job.agreedPrice === null ? '—' : sdg(job.agreedPrice)) : sdg(job.installationFee)}
               </dd>
             </div>
             <div style={{ background: 'var(--surface-2)', borderRadius: 12, padding: '10px 12px' }}>
@@ -212,9 +224,9 @@ function JobDetails({ job }: { job: Job }) {
           </dl>
         </section>
 
-        <NotesCard job={job} />
+        {!service && <NotesCard job={job} />}
 
-        <Link to={`/chats/${job.id}`} className="card" style={{ padding: '12px 14px', display: 'flex', alignItems: 'center', gap: 12 }}>
+        {!service && <Link to={`/chats/${job.id}`} className="card" style={{ padding: '12px 14px', display: 'flex', alignItems: 'center', gap: 12 }}>
           <span className="tile">
             <Icon name="chat" />
             {unread && <span className="cnt" style={{ border: '2px solid var(--surface)', minWidth: 16, height: 16, top: -4, insetInlineEnd: -4 }} aria-label={t('رسالة جديدة')} />}
@@ -228,7 +240,7 @@ function JobDetails({ job }: { job: Job }) {
             </span>
           </span>
           <Icon name="chevron" small />
-        </Link>
+        </Link>}
       </main>
 
       {!cancelled && (
@@ -237,7 +249,7 @@ function JobDetails({ job }: { job: Job }) {
             <div className="strip warn" role="status" style={{ alignItems: 'center', fontWeight: 700, padding: '8px 12px' }}>
               <Icon name="offline" small />
               {job.orderStatus === 'out_for_delivery'
-                ? t('«في الطريق» محفوظة على الجهاز، وستُرسل عند عودة الاتصال')
+                ? t('التغيير محفوظ على الجهاز، وسيُرسل عند عودة الاتصال')
                 : job.orderStatus === 'completed'
                   ? t('الإنجاز محفوظ على الجهاز، وسيُرسل عند عودة الاتصال')
                   : t('التغيير محفوظ على الجهاز، وسيُرسل عند عودة الاتصال')}
@@ -266,7 +278,7 @@ function JobDetails({ job }: { job: Job }) {
               <Icon name="clock" />
               <div>
                 <div style={{ fontSize: 15, fontWeight: 800 }}>{t('بانتظار تأكيد الشركة للدفع')}</div>
-                <div>{t('يظهر زر بدء التوصيل هنا بعد التأكيد، ويصلك إشعار.')}</div>
+                <div>{service ? t('يظهر زر بدء العمل هنا بعد التأكيد، ويصلك إشعار.') : t('يظهر زر بدء التوصيل هنا بعد التأكيد، ويصلك إشعار.')}</div>
               </div>
             </div>
           )}
@@ -276,7 +288,7 @@ function JobDetails({ job }: { job: Job }) {
               <div className="minw">
                 <div style={{ fontSize: 15, fontWeight: 800 }}>{t('اكتملت المهمة')}</div>
                 <div>
-                  {dayMonthTime(completedAt(job))} · {t('رسوم التركيب {0}', sdg(job.installationFee))}
+                  {dayMonthTime(completedAt(job))}{!service && <> · {t('رسوم التركيب {0}', sdg(job.installationFee))}</>}
                 </div>
               </div>
             </div>
@@ -291,7 +303,7 @@ function JobDetails({ job }: { job: Job }) {
 /** Messages with the customer (they never see the technician's number); read only once the job is closed. */
 function CustomerChatButton({ job }: { job: Job }) {
   const { customerChats } = useTechData();
-  const unread = chatUnread(customerChats[job.id]);
+  const unread = chatUnread(customerChats[techChatId(job)]);
   return (
     <Link className="btn-line" to={'/jobs/' + job.id + '/customer'} style={{ position: 'relative' }} aria-label={unread ? t('محادثة العميل، رسالة جديدة') : undefined}>
       <Icon name="chat" small />

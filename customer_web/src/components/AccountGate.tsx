@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { useAuth } from '../auth';
 import { ensureCustomerProfile, isAccountDeleted, isSigningUp, refreshVerification, resendVerification, saveLanguage } from '../data/account';
 import { CatalogProvider } from '../data/DataProvider';
+import { isDeletingAccount } from '../data/deleteAccount';
 import { useProfile } from '../data/hooks';
 import { needsTerms, useTerms } from '../data/terms';
 import { recordActiveDay } from '../data/usage';
@@ -84,7 +85,7 @@ export function AccountGate({ children }: { children: ReactNode }) {
   const [missing, setMissing] = useState<'checking' | 'deleted' | 'failed' | 'noEmail'>('checking');
 
   useEffect(() => {
-    if (!loaded || failed || profile !== null || isSigningUp()) return;
+    if (!loaded || failed || profile !== null || isSigningUp() || isDeletingAccount()) return;
     let live = true;
     (async () => {
       if (await isAccountDeleted(uid)) {
@@ -125,7 +126,7 @@ export function AccountGate({ children }: { children: ReactNode }) {
   }
   if (profile === null) {
     if (missing === 'deleted') {
-      return <AccessMessage title={t('تم حذف الحساب')} message={t('حذف فريق المنصة هذا الحساب ولا يمكن استخدامه بعد الآن. إن كنت ترى أن هذا خطأ فيرجى التواصل مع الدعم.')} />;
+      return <AccessMessage title={t('تم حذف الحساب')} message={t('حُذف هذا الحساب ولا يمكن استخدامه بعد الآن. إن كنت ترى أن هذا خطأ فيرجى التواصل مع الدعم.')} />;
     }
     if (missing === 'noEmail') {
       return <AccessMessage title={t('تعذر إنشاء الحساب')} message={t('حسابك لا يحتوي على بريد إلكتروني، لذلك تعذر إنشاء ملف شخصي. يرجى التواصل مع الدعم.')} />;

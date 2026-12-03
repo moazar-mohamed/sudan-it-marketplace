@@ -17,6 +17,8 @@ import '../../customer_dashboard/presentation/profile_controller.dart';
 import '../../location/domain/geo_location.dart';
 import '../../location/presentation/widgets/location_field.dart';
 import '../../services/domain/entities/catalog_service.dart';
+import '../../orders/domain/entities/visit_slot.dart';
+import '../../orders/presentation/widgets/order_visit.dart';
 import 'service_request_actions.dart';
 
 /// The customer describes what they need and sends the request to one
@@ -45,6 +47,7 @@ class _ServiceRequestFormScreenState
   final _addressController = TextEditingController();
   final _phoneController = PhoneController();
   GeoLocation? _location;
+  VisitSlot? _preferredVisit;
   bool _submitting = false;
   bool _phonePrefilled = false;
 
@@ -86,6 +89,7 @@ class _ServiceRequestFormScreenState
           address: _addressController.text,
           location: _location,
           contactPhone: _phoneController.value,
+          preferredVisit: _preferredVisit,
         );
     if (!mounted) return;
     setState(() => _submitting = false);
@@ -188,6 +192,35 @@ class _ServiceRequestFormScreenState
             ),
           ],
         ),
+      ),
+      SiteSection(
+        title: l10n.visitCheckoutTitle,
+        children: [
+          SiteProse(
+            _preferredVisit == null
+                ? l10n.visitCheckoutNote
+                : visitLabel(l10n, _preferredVisit!),
+          ),
+          const SizedBox(height: 10),
+          AppButton.outlined(
+            key: const ValueKey('service-visit-suggest'),
+            expand: true,
+            icon: Icons.schedule_outlined,
+            label: _preferredVisit == null
+                ? l10n.visitSuggestButton
+                : l10n.visitChangeSuggestion,
+            onPressed: () async {
+              final slot = await showVisitPicker(
+                context,
+                title: l10n.visitSuggestTitle,
+                initial: _preferredVisit,
+              );
+              if (slot != null && mounted) {
+                setState(() => _preferredVisit = slot);
+              }
+            },
+          ),
+        ],
       ),
       AppButton.primary(
         label: l10n.serviceRequestSubmit,

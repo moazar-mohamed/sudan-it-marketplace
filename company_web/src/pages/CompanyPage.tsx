@@ -1,3 +1,4 @@
+import { CompanyNameTakenError } from '../data/companyNames';
 import { useState } from 'react';
 import { useCompanyData } from '../data/CompanyData';
 import { saveServiceCities, saveProfile, savePaymentAccounts, savePickupPoints } from '../data/company';
@@ -50,7 +51,7 @@ function ProfileCard({ company }: { company: Company }) {
     if (!valid) return;
     setBusy(true);
     try { await saveProfile(company, { name, logoUrl, description, address, phone, latitude: latN, longitude: lngN }); toast(t('تم حفظ الملف التعريفي'), 'ok'); }
-    catch { toast(t('تعذّر الحفظ، حاول مرة أخرى.'), 'err'); } finally { setBusy(false); }
+    catch (e) { toast(e instanceof CompanyNameTakenError ? t('توجد شركة أخرى بهذا الاسم. اختر اسمًا آخر.') : t('تعذّر الحفظ، حاول مرة أخرى.'), 'err'); } finally { setBusy(false); }
   };
 
   return (

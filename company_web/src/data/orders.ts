@@ -149,7 +149,7 @@ async function runCancel(orderId: string, reason: CancelReason, note: string, wi
       const waiting = data.paymentStatus === 'pending_verification';
       const cancellable =
         data.orderStatus === 'processing' && (waiting || data.paymentStatus === 'confirmed');
-      const reasonAllowed = reason === 'company' || waiting;
+      const reasonAllowed = reason === 'company' || reason === 'customer_request' || waiting;
       if (!cancellable || !reasonAllowed) throw new OrderError('cancel-not-allowed');
 
       const productRef = doc(db, 'products', order.productId);
@@ -226,6 +226,22 @@ export async function cancelWithMessage(
   await cancelOrder(order.id, reason, note);
   await notifyCancelledToTechnician(order).catch(() => undefined);
   const messaged = message.trim() ? await sendChatMessage(order.id, message, senderName) : true;
+  return { messaged };
+}
+
+/**
+ * Declines the customer's request to cancel, saying why; the reason also goes
+ * to the customer in the order's chat (which reaches their phone).
+ */
+export async function declineCancelRequest(order: Order, reply: string, senderName: string): Promise<{ messaged: boolean }> {
+  const text = reply.trim().slice(0, 300);
+  await updateDoc(doc(db, 'orders', order.id), {
+    cancelRequestStatus: 'declined',
+    cancelRequestReply: text,
+    cancelRequestDecidedAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  });
+  const messaged = await sendChatMessage(order.id, t('لم نقبل طلب الإلغاء: {0}', text), senderName);
   return { messaged };
 }
 

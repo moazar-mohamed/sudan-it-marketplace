@@ -233,6 +233,41 @@ void main() {
       expect(find.text('Share'), findsOneWidget);
     });
 
+    testWidgets('similar products close the page, never the product itself', (tester) async {
+      await _pump(tester, ProductDetailsScreen(product: _products.first));
+      final title = find.text('Similar products');
+      expect(title, findsOneWidget);
+      expect(tester.getTopLeft(title).dy, greaterThan(tester.getTopLeft(find.text('Specifications')).dy));
+      // b and d share the category; c (no price) too. Item a is only the page's own.
+      expect(find.text('Item b'), findsOneWidget);
+      expect(find.text('Item d'), findsOneWidget);
+    });
+
+    testWidgets('shows the condition and the warranty', (tester) async {
+      await _pump(
+        tester,
+        ProductDetailsScreen(
+          product: const Product(
+            id: 'cw',
+            name: 'Used router',
+            price: 100,
+            companyId: 'c1',
+            companyName: 'Alpha',
+            condition: 'used',
+            warrantyMonths: 12,
+          ),
+        ),
+      );
+      expect(find.text('Used'), findsWidgets);
+      expect(find.text('1-year warranty'), findsOneWidget);
+    });
+
+    testWidgets('a new product without a warranty says new, and no warranty', (tester) async {
+      await _pump(tester, ProductDetailsScreen(product: _products[1]));
+      expect(find.byKey(const ValueKey('product-condition')), findsOneWidget);
+      expect(find.byKey(const ValueKey('product-warranty')), findsNothing);
+    });
+
     testWidgets('«أضف للمقارنة» adds it and turns to «إزالة من المقارنة»', (tester) async {
       final container = await _pump(tester, ProductDetailsScreen(product: _products.first));
       await tester.tap(find.byKey(const ValueKey('compare-toggle')));

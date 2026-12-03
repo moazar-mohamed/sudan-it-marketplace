@@ -11,6 +11,7 @@ import '../../../orders/domain/entities/order_entity.dart';
 import '../../../orders/presentation/widgets/order_location_widgets.dart';
 import '../technician_format.dart';
 import '../technician_job_helpers.dart';
+import '../../../orders/presentation/widgets/order_visit.dart';
 
 /// A single assigned installation job row, used by the Jobs tab and the
 /// Dashboard tab: what it is, for whom, where, how far, and what is blocking
@@ -108,6 +109,23 @@ class TechnicianJobTile extends ConsumerWidget {
                 ],
               ],
             ),
+            if (order.visit != null) ...[
+              const SizedBox(height: AppSpacing.s4),
+              Row(
+                key: const ValueKey('technician-job-visit'),
+                children: [
+                  Icon(Icons.schedule_outlined, size: 16, color: colors.textBrand),
+                  const SizedBox(width: AppSpacing.s4),
+                  Expanded(
+                    child: Text(
+                      visitLabel(l10n, order.visit!),
+                      style: AppTextStyles.captionStrong
+                          .copyWith(color: colors.textBrand),
+                    ),
+                  ),
+                ],
+              ),
+            ],
             if (waitingPayment) ...[
               const SizedBox(height: AppSpacing.s8),
               StatusChip(

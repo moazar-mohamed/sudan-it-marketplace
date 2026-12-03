@@ -1,4 +1,5 @@
 import type { DocumentData } from 'firebase/firestore';
+import { readVisitSlot } from './visit';
 import type {
   AppNotification,
   CatalogService,
@@ -165,8 +166,13 @@ export function mapOrder(id: string, d: DocumentData): Order {
     cancelNote: typeof d.cancelNote === 'string' && d.cancelNote.trim() !== '' ? d.cancelNote.trim() : null,
     cancelledAt: toDate(d.cancelledAt),
     refundedAt: toDate(d.refundedAt),
+    cancelRequestStatus: d.cancelRequestStatus === 'pending' || d.cancelRequestStatus === 'declined' ? d.cancelRequestStatus : null,
+    cancelRequestNote: typeof d.cancelRequestNote === 'string' ? d.cancelRequestNote : '',
+    cancelRequestReply: typeof d.cancelRequestReply === 'string' ? d.cancelRequestReply : '',
     technicianId: typeof d.technicianId === 'string' && d.technicianId.trim() !== '' ? d.technicianId : null,
     technicianName: str(d.technicianName),
+    preferredVisit: readVisitSlot(d.preferredVisit),
+    visit: readVisitSlot(d.visit),
     // A new order reads back without its server time for a moment.
     createdAt: toDate(d.createdAt) ?? new Date(),
   };
@@ -199,6 +205,11 @@ export function mapProduct(id: string, d: DocumentData): Product {
     imageUrl,
     imageUrls: imageUrls.length > 0 ? imageUrls : imageUrl ? [imageUrl] : [],
     status: d.status === 'draft' || d.status === 'archived' ? d.status : 'published',
+    condition: d.condition === 'used' || d.condition === 'refurbished' ? d.condition : 'new',
+    warrantyMonths:
+      typeof d.warrantyMonths === 'number' && Number.isInteger(d.warrantyMonths) && d.warrantyMonths > 0 && d.warrantyMonths <= 120
+        ? d.warrantyMonths
+        : 0,
     currency: str(d.currency) || 'SDG',
     description: str(d.description),
     brand: str(d.brand).trim(),
@@ -325,6 +336,7 @@ export function mapConversation(id: string, d: DocumentData): Conversation {
     serviceName: str(d.serviceName),
     productName: str(d.productName),
     createdAt: toDate(d.createdAt) ?? new Date(),
+    lastMessageId: str(d.lastMessageId),
     lastMessageText: str(d.lastMessageText),
     lastMessageAt: toDate(d.lastMessageAt),
     lastMessageSenderRole: chatRole(d.lastMessageSenderRole),
@@ -341,6 +353,21 @@ export function mapMessage(id: string, d: DocumentData, pending: boolean): ChatM
     text: str(d.text),
     // A message just written reads back without its server time for a moment.
     createdAt: toDate(d.createdAt) ?? new Date(),
+    replyTo:
+      d.replyTo && typeof d.replyTo === 'object' && typeof d.replyTo.id === 'string'
+        ? { id: d.replyTo.id, text: str(d.replyTo.text), senderRole: chatRole(d.replyTo.senderRole) ?? 'customer' }
+        : null,
+    editedAt: toDate(d.editedAt),
+    deleted: d.deleted === true,
+    editCount: typeof d.editCount === 'number' ? d.editCount : 0,
+    image:
+      d.image && typeof d.image.toBase64 === 'function'
+        ? {
+            src: `data:image/jpeg;base64,${d.image.toBase64()}`,
+            width: typeof d.imageWidth === 'number' ? d.imageWidth : 0,
+            height: typeof d.imageHeight === 'number' ? d.imageHeight : 0,
+          }
+        : null,
     pending,
   };
 }
@@ -364,6 +391,14 @@ export function mapServiceRequest(id: string, d: DocumentData): ServiceRequest {
     contactPhone: str(d.contactPhone),
     status: REQUEST_STATUSES.find((s) => s === d.status) ?? 'pending',
     createdAt: toDate(d.createdAt) ?? new Date(),
+    customerName: str(d.customerName),
+    preferredVisit: readVisitSlot(d.preferredVisit),
+    visit: readVisitSlot(d.visit),
+    agreedPrice: numOrNull(d.agreedPrice),
+    paymentTiming: d.paymentTiming === 'before' || d.paymentTiming === 'after' ? d.paymentTiming : null,
+    paymentStatus: d.paymentStatus === 'submitted' || d.paymentStatus === 'confirmed' || d.paymentStatus === 'rejected' ? d.paymentStatus : 'none',
+    technicianId: idOrNull(d.technicianId),
+    technicianName: str(d.technicianName),
   };
 }
 

@@ -1,4 +1,5 @@
 import '../../../location/domain/geo_location.dart';
+import '../../../orders/domain/entities/visit_slot.dart';
 import '../../../../core/utils/short_id.dart';
 
 /// Lifecycle of a service request:
@@ -28,8 +29,43 @@ enum ServiceRequestStatus {
       this == rejected || this == completed || this == cancelled;
 }
 
+/// When an agreed service is paid.
+enum ServicePaymentTiming {
+  before,
+  after;
+
+  static ServicePaymentTiming? fromValue(Object? value) {
+    for (final timing in values) {
+      if (timing.name == value) return timing;
+    }
+    return null;
+  }
+}
+
+/// The payment's receipt: none yet, sent, confirmed, or refused (the customer
+/// then sends another).
+enum ServicePaymentStatus {
+  none,
+  submitted,
+  confirmed,
+  rejected;
+
+  static ServicePaymentStatus fromValue(Object? value) {
+    for (final status in values) {
+      if (status.name == value) return status;
+    }
+    return none;
+  }
+}
+
+/// The id of the conversation between a request's customer and one of its
+/// technicians. One per technician, so a later one never reads what was said
+/// with the one before.
+String serviceTechChatId(String requestId, String technicianId) =>
+    'svc__${requestId}__$technicianId';
+
 /// A customer's request for one company to perform one catalogue service.
-/// Separate from product orders: no stock, delivery or payment.
+/// Separate from product orders: no stock or delivery.
 class ServiceRequest {
   const ServiceRequest({
     required this.id,
@@ -50,6 +86,13 @@ class ServiceRequest {
     this.longitude,
     this.cityId,
     this.updatedAt,
+    this.preferredVisit,
+    this.visit,
+    this.agreedPrice,
+    this.paymentTiming,
+    this.paymentStatus = ServicePaymentStatus.none,
+    this.technicianId,
+    this.technicianName = '',
   });
 
   final String id;
@@ -83,6 +126,43 @@ class ServiceRequest {
   final DateTime createdAt;
   final DateTime? updatedAt;
 
+  /// The time the customer would like, and the one the company fixed.
+  final VisitSlot? preferredVisit;
+  final VisitSlot? visit;
+
+  /// What the company recorded after agreeing with the customer; null on a
+  /// request it has not (or an older one), which then has no payment.
+  final double? agreedPrice;
+  final ServicePaymentTiming? paymentTiming;
+  final ServicePaymentStatus paymentStatus;
+  final String? technicianId;
+  final String technicianName;
+
+  bool get hasTechnician => (technicianId ?? '').isNotEmpty;
+
+  bool get receiptSent =>
+      paymentStatus == ServicePaymentStatus.submitted ||
+      paymentStatus == ServicePaymentStatus.confirmed;
+
+  /// Paid before the visit and not confirmed yet: the work cannot begin.
+  bool get waitsForPayment =>
+      paymentTiming == ServicePaymentTiming.before &&
+      paymentStatus != ServicePaymentStatus.confirmed;
+
+  /// The customer may send a receipt now (as the rules say).
+  bool get canPay =>
+      agreedPrice != null &&
+      !receiptSent &&
+      status ==
+          (paymentTiming == ServicePaymentTiming.before
+              ? ServiceRequestStatus.accepted
+              : ServiceRequestStatus.completed);
+
+  /// Still needs its technician.
+  bool get isOpenJob =>
+      status == ServiceRequestStatus.accepted ||
+      status == ServiceRequestStatus.inProgress;
+
   String get shortId => shortReference(id);
 
   GeoLocation? get coordinates => GeoLocation.tryCreate(latitude, longitude);
@@ -94,6 +174,8 @@ class ServiceRequest {
 
   bool get hasLocation => coordinates != null || addressText != null;
 
-  /// The customer may cancel only while the company has not answered yet.
-  bool get canCustomerCancel => status == ServiceRequestStatus.pending;
+  /// The customer may cancel until the work begins.
+  bool get canCustomerCancel =>
+      status == ServiceRequestStatus.pending ||
+      status == ServiceRequestStatus.accepted;
 }

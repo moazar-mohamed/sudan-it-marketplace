@@ -5,6 +5,7 @@ import '../../../notifications/domain/entities/app_notification.dart';
 import '../../../notifications/presentation/notifications_providers.dart';
 import '../../../notifications/presentation/widgets/notification_tile.dart';
 import '../jobs/technician_job_details_screen.dart';
+import '../jobs/technician_service_screen.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_dimensions.dart';
 import '../../../../core/theme/app_text_styles.dart';
@@ -97,10 +98,14 @@ class TechnicianNotificationsScreen extends ConsumerWidget {
                   }
                   Navigator.of(context).push(
                     MaterialPageRoute<void>(
-                      builder: (_) => TechnicianJobDetailsScreen(
-                        technicianId: technicianId,
-                        orderId: notification.orderId,
-                      ),
+                      builder: (_) => notification.serviceRequestId.isNotEmpty
+                          ? TechnicianServiceScreen(
+                              requestId: notification.serviceRequestId,
+                            )
+                          : TechnicianJobDetailsScreen(
+                              technicianId: technicianId,
+                              orderId: notification.orderId,
+                            ),
                     ),
                   );
                 },

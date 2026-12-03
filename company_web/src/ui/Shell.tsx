@@ -5,7 +5,7 @@ import { useCompanyData } from '../data/CompanyData';
 import { describeNotice } from '../data/inbox';
 import { chime, RINGING_TYPES, useNewArrivals } from '../data/newArrivals';
 import { showCountInTitle } from '../data/titleCount';
-import { listenForPushOpens, refreshPush } from '../data/webPush';
+import { listenForPushOpens, refreshPush, syncTopics } from '../data/webPush';
 import { useTheme } from '../theme';
 import { useToast } from './toast';
 import { ErrorBoundary } from './ErrorBoundary';
@@ -60,7 +60,7 @@ export function Shell() {
   useEffect(() => listenForPushOpens((path) => navigate(path)), [navigate]);
   const uid = state.status === 'authorized' ? state.profile.uid : null;
   useEffect(() => {
-    if (uid) void refreshPush(uid);
+    if (uid) void refreshPush(uid).then(syncTopics);
   }, [uid]);
 
   const groups: { label: string; items: Item[] }[] = [

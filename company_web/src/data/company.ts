@@ -10,6 +10,7 @@ import { collection, deleteDoc, doc, getDoc, getDocs, onSnapshot, query, serverT
 import { useEffect, useState } from 'react';
 import { auth, db, firebaseConfig } from '../firebase';
 import { mapReview } from './mappers';
+import { assertCompanyNameFree, claimCompanyName } from './companyNames';
 import { sendNotice } from './notify';
 import type { Company, PaymentAccount, PickupPoint, Review, Technician } from './types';
 
@@ -36,9 +37,18 @@ export async function saveProfile(
   company: Company,
   changes: { name: string; logoUrl: string; description: string; address: string; phone: string; latitude: number | null; longitude: number | null },
 ): Promise<void> {
+  const name = changes.name.trim();
+  // The name first, on its own (the rules take it with its claim), then the rest.
+  if (name !== company.name) {
+    await assertCompanyNameFree(db, name, company.id);
+    const batch = writeBatch(db);
+    claimCompanyName(batch, db, name, company.id);
+    batch.update(doc(db, 'companies', company.id), { name, updatedAt: serverTimestamp() });
+    await batch.commit();
+  }
   await updateDoc(doc(db, 'companies', company.id), {
     ...profileBase(company),
-    name: changes.name.trim(),
+    name,
     logoUrl: changes.logoUrl,
     description: changes.description.trim(),
     address: changes.address.trim(),

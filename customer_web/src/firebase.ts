@@ -72,14 +72,14 @@ export const db = initializeFirestore(app, {
 });
 
 /** Signs out and clears what this browser saved, so the next person on a shared computer finds nothing. */
-export async function signOutHere(): Promise<void> {
+export async function signOutHere(then: unknown = '/'): Promise<void> {
   // This browser stops getting the person's pushes (best effort).
   const uid = auth.currentUser?.uid ?? null;
   await import('./data/webPush').then((m) => m.turnPushOff(uid)).catch(() => undefined);
   await signOut(auth);
   await terminate(db);
   await clearIndexedDbPersistence(db).catch(() => undefined);
-  window.location.assign('/');
+  window.location.assign(typeof then === 'string' ? then : '/');
 }
 
 // Local testing only: `.env.local` (gitignored) with VITE_EMULATOR=1 points the

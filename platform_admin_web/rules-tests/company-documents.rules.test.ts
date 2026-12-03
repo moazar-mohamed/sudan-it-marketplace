@@ -3,6 +3,7 @@
  * registration number and a compressed JPEG of the document, Platform Admin
  * only. Local emulator only (npm run test:rules); every user is a fake identity.
  */
+import { claimName } from './support/newCompany';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import {
@@ -152,6 +153,7 @@ describe('adding and updating', () => {
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
     });
+    claimName(batch, db, 'cNew', 'New Co');
     batch.set(doc(db, 'company_documents', 'cNew'), payload('cNew'));
     await assertSucceeds(batch.commit());
   });

@@ -72,7 +72,17 @@ export interface Customer {
 
 export type ReportStatus = 'new' | 'in_progress' | 'closed';
 export const REPORT_STATUSES: ReportStatus[] = ['new', 'in_progress', 'closed'];
-export type ReportReason = 'order_problem' | 'payment' | 'company_conduct' | 'product_issue' | 'app_problem' | 'other';
+export type ReportReason =
+  | 'order_problem'
+  | 'payment'
+  | 'company_conduct'
+  | 'product_issue'
+  | 'app_problem'
+  | 'other'
+  | 'chat_abuse'
+  | 'chat_fraud'
+  | 'chat_spam'
+  | 'chat_other';
 export const REPORT_REASONS: ReportReason[] = [
   'order_problem',
   'payment',
@@ -80,7 +90,19 @@ export const REPORT_REASONS: ReportReason[] = [
   'product_issue',
   'app_problem',
   'other',
+  'chat_abuse',
+  'chat_fraud',
+  'chat_spam',
+  'chat_other',
 ];
+
+/** The chat message a report is about, its text copied when it was reported. */
+export interface ReportChatRef {
+  chatId: string;
+  messageId: string;
+  text: string;
+  senderRole: 'customer' | 'company' | 'technician';
+}
 export type ReporterRole = 'customer' | 'company_admin' | 'technician';
 
 /** A problem a customer, company admin or technician sent to the platform team (reports/{id}). */
@@ -97,6 +119,8 @@ export interface Report {
   details: string;
   /** The order the sender named, as they typed it (may be empty). */
   orderRef: string;
+  /** The chat message reported, when the report is about one. */
+  chatRef: ReportChatRef | null;
   status: ReportStatus;
   /** What Platform Admin wrote when handling it; the sender can read it in the app. */
   resolution: string;

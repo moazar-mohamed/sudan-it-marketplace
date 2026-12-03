@@ -13,7 +13,7 @@
     </script>
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#063B73" />
-    <meta name="description" content="SICTM سوق السودان للتقنية: حواسيب وشبكات وكاميرات مراقبة وUPS وخدمات تقنية من شركات في السودان. اطلب مباشرة وتواصل مع الشركة في مدينتك." />
+    <meta name="description" content="SICTM سوق السودان للتقنية: حواسيب وشبكات وكاميرات مراقبة وطابعات وUPS وخدمات تقنية من شركات في الخرطوم وأم درمان وبورتسودان ومدن السودان. قارن الأسعار واطلب مباشرة." />
     <!-- The card WhatsApp, Facebook and X show when sictm.net is shared (the catalog pages carry their own). -->
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="سوق السودان للتقنية" />
@@ -42,7 +42,7 @@
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-title" content="سوق التقنية" />
-    <title>سوق السودان للتقنية | SICTM</title>
+    <title>سوق السودان للتقنية SICTM – أجهزة وخدمات تقنية في السودان</title>
     <script>
       // Before the first paint, so a dark page never flashes light (see src/theme.tsx).
       try {
@@ -57,7 +57,28 @@
     </script>
   </head>
   <body>
-    <div id="root"></div>
+    <!--
+      What a search engine reads before the site's code runs. React replaces it
+      the moment the site starts, so visitors only see it while the code loads
+      (instead of a blank page). It links the plain catalog pages (/catalog/).
+    -->
+    <style>
+      /* The site's stylesheet is already loaded here, so its light/dark colours apply. */
+      #boot{max-width:640px;margin:15vh auto 0;padding:0 16px;text-align:center;font-family:system-ui,'Segoe UI',Tahoma,sans-serif;color:var(--muted,#5d6f86);line-height:1.7}
+      #boot h1{font-size:20px;color:var(--text,#12263f);margin:12px 0 6px}
+      #boot p{font-size:14px;margin:0 0 10px}
+      #boot a{color:var(--accent,#1fa35c);text-decoration:none;font-weight:600}
+      #boot img{width:56px;height:56px}
+    </style>
+    <div id="root">
+      <div id="boot">
+        <img src="/favicon-mark.png" alt="SICTM" width="56" height="56" />
+        <h1>سوق السودان للتقنية SICTM</h1>
+        <p>أجهزة وخدمات تقنية من شركات في السودان: حواسيب ولابتوبات، شبكات وراوترات، كاميرات مراقبة، طابعات، UPS وطاقة شمسية، وفنيون للتركيب والصيانة.</p>
+        <p>قارن الأسعار واطلب مباشرة من الشركة في مدينتك: الخرطوم، أم درمان، الخرطوم بحري، بورتسودان، ود مدني، كسلا، القضارف، عطبرة، الأبيض، كوستي، نيالا.</p>
+        <p><a href="/catalog/">كل المنتجات والشركات</a></p>
+      </div>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

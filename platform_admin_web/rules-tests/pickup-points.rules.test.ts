@@ -3,6 +3,7 @@
  * places customers can collect orders from, each with a name, an optional
  * address and an optional map point. Local emulator only (npm run test:rules).
  */
+import { setNewCompany } from './support/newCompany';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import {
@@ -149,14 +150,15 @@ describe('Company pickup points', () => {
       updatedAt: serverTimestamp(),
     };
     await assertSucceeds(
-      setDoc(doc(as('admin'), 'companies', 'new1'), {
+      setNewCompany(as('admin'), 'new1', {
         ...base,
         pickupPoints: [{ name: 'Branch', address: 'Street 9' }],
       }),
     );
     await assertFails(
-      setDoc(doc(as('admin'), 'companies', 'new2'), {
+      setNewCompany(as('admin'), 'new2', {
         ...base,
+        name: 'Other Co',
         pickupPoints: [{ name: '', address: 'Street 9' }],
       }),
     );

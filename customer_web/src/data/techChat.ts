@@ -5,7 +5,7 @@ import type { DocumentData } from 'firebase/firestore';
 import { db } from '../firebase';
 import { pushTechChatMessage } from './pushRelay';
 import { useRetryKey } from './retry';
-import type { Order } from './types';
+import type { Order, ServiceRequest } from './types';
 import { t } from '../i18n';
 
 /*
@@ -57,6 +57,36 @@ export function techChatUnread(chat: TechChat | null): boolean {
   return !chat.customerLastReadAt || chat.customerLastReadAt < chat.lastMessageAt;
 }
 
+/** What a conversation with a technician is about: an order, or a service request. */
+export interface TechWork {
+  /** The conversation's id: the order's, or svc__{request}__{technician}. */
+  chatId: string;
+  serviceRequestId: string | null;
+  companyId: string;
+  customerName: string;
+  name: string;
+  technicianId: string | null;
+  technicianName: string;
+  open: boolean;
+  path: string;
+}
+
+export const orderWork = (o: Order): TechWork => ({
+  chatId: o.id, serviceRequestId: null, companyId: o.companyId, customerName: o.customerName, name: o.productName,
+  technicianId: o.technicianId, technicianName: o.technicianName, open: techChatOpen(o), path: `/orders/${o.id}`,
+});
+
+/** One conversation per technician, so a later one never reads what was said with the one before. */
+export const serviceChatId = (requestId: string, technicianId: string): string => `svc__${requestId}__${technicianId}`;
+
+export const requestWork = (r: ServiceRequest): TechWork => ({
+  chatId: r.technicianId === null ? '' : serviceChatId(r.id, r.technicianId),
+  serviceRequestId: r.id, companyId: r.companyId, customerName: r.customerName, name: r.serviceName,
+  technicianId: r.technicianId, technicianName: r.technicianName,
+  open: r.technicianId !== null && (r.status === 'accepted' || r.status === 'in_progress'),
+  path: `/requests/${r.id}`,
+});
+
 /** The two can write while a technician is assigned and the order is still open (as the rules say). */
 export const techChatOpen = (order: Pick<Order, 'technicianId' | 'orderStatus'>): boolean =>
   order.technicianId !== null && order.orderStatus !== 'completed' && order.orderStatus !== 'cancelled';
@@ -82,6 +112,7 @@ export function useTechChatMessages(orderId: string): { messages: TechChatMessag
   const retry = useRetryKey();
   useEffect(() => {
     setState({ messages: [], loaded: false, failed: false });
+    if (!orderId) return;
     return onSnapshot(
       query(collection(db, 'customerTechChats', orderId, 'messages'), orderBy('createdAt'), limit(TECH_CHAT_PAGE)),
       { includeMetadataChanges: true },
@@ -116,8 +147,8 @@ export function useTechChatMessages(orderId: string): { messages: TechChatMessag
  * are written together, as the rules require; the first message also creates the
  * conversation with the order's details.
  */
-export async function sendTechChatMessage(order: Order, customerId: string, text: string, exists: boolean): Promise<void> {
-  const chatRef = doc(db, 'customerTechChats', order.id);
+export async function sendTechChatMessage(work: TechWork, customerId: string, text: string, exists: boolean): Promise<void> {
+  const chatRef = doc(db, 'customerTechChats', work.chatId);
   const messageRef = doc(collection(chatRef, 'messages'));
   const last = {
     lastMessageId: messageRef.id,
@@ -132,18 +163,19 @@ export async function sendTechChatMessage(order: Order, customerId: string, text
     id: messageRef.id,
     senderId: customerId,
     senderRole: 'customer',
-    senderName: order.customerName.trim().slice(0, 200),
+    senderName: work.customerName.trim().slice(0, 200),
     text,
     createdAt: serverTimestamp(),
   });
   if (exists) batch.update(chatRef, last);
   else {
     batch.set(chatRef, {
-      id: order.id,
-      orderId: order.id,
-      companyId: order.companyId,
+      id: work.chatId,
+      orderId: work.chatId,
+      ...(work.serviceRequestId ? { serviceRequestId: work.serviceRequestId, technicianId: work.technicianId } : {}),
+      companyId: work.companyId,
       customerId,
-      productName: order.productName,
+      productName: work.name,
       createdAt: serverTimestamp(),
       ...last,
     });
@@ -158,7 +190,7 @@ export async function sendTechChatMessage(order: Order, customerId: string, text
     );
   }
   // The technician gets it on their phone or browser (best effort).
-  void pushTechChatMessage(order.id, messageRef.id);
+  void pushTechChatMessage(work.chatId, messageRef.id);
 }
 
 /** Best effort: a failure only leaves the "new message" dot until it is opened again. */

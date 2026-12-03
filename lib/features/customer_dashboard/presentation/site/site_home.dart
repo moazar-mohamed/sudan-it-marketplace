@@ -26,8 +26,10 @@ import '../../../settings/presentation/settings_screen.dart';
 import '../category_counts_provider.dart';
 import '../widgets/home_service_view.dart';
 import 'site_cards.dart';
+import 'site_guide.dart';
 import 'site_hero_offers.dart';
 import 'site_look.dart';
+import 'site_how_it_works.dart';
 import 'site_terms.dart';
 import '../../../../core/widgets/back_to_top.dart';
 
@@ -413,6 +415,7 @@ class _SearchHeroState extends State<_SearchHero> {
                   ),
                   const SizedBox(height: 16),
                   Container(
+                    key: SiteGuideKeys.of(context)?.search,
                     height: 54,
                     padding: const EdgeInsetsDirectional.fromSTEB(14, 0, 5, 0),
                     decoration: BoxDecoration(
@@ -742,7 +745,12 @@ class SiteFooter extends ConsumerWidget {
       (l10n.settingsTitle, () => push(const SettingsScreen())),
     ]);
     final support = column(l10n.siteFooterSupport, [
+      (
+        l10n.siteHowTitle,
+        () => push(SiteHowItWorksPage(onShop: links.products)),
+      ),
       (l10n.siteFooterTerms, () => push(const SiteTermsPage())),
+      (l10n.privacyPolicy, () => _open('https://sictm.net/privacy')),
       (l10n.siteFooterCompanyPortal, () => _open('https://company.sictm.net')),
       (l10n.siteFooterTechPortal, () => _open('https://tech.sictm.net')),
     ]);

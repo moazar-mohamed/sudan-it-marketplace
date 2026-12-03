@@ -3,6 +3,7 @@
  * longitude) on companies and orders. Local emulator only (npm run test:rules):
  * every user below is a fake identity inside the emulator.
  */
+import { setNewCompany } from './support/newCompany';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import {
@@ -292,8 +293,9 @@ describe('Platform Admin adds a company with a location', () => {
     status: 'active',
   };
   const create = (id: string, extra: object) =>
-    setDoc(doc(as('admin'), 'companies', id), {
+    setNewCompany(as('admin'), id, {
       ...base,
+      name: `Co ${id}`,
       ...extra,
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
@@ -313,7 +315,7 @@ describe('Platform Admin adds a company with a location', () => {
 
   it('only Platform Admin can add a company', async () => {
     await assertFails(
-      setDoc(doc(as('ca1'), 'companies', 'x1'), {
+      setNewCompany(as('ca1'), 'x1', {
         ...base,
         latitude: 1,
         longitude: 1,
@@ -337,9 +339,8 @@ describe('Order delivery location captured at checkout', () => {
     productSubtotal: 100,
     installationSelected: false,
     installationFee: 0,
-    // Delivery costs the standard fee (standardDeliveryFee in firestore.rules).
-    deliveryFee: 15000,
-    totalAmount: 15100,
+    deliveryFee: 0,
+    totalAmount: 100,
     deliveryAddress: 'Customer street',
     contactPhone: '+249911111111',
     deliveryMethod: 'delivery',

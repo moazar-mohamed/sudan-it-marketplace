@@ -18,6 +18,21 @@ abstract class ChatsRepository {
     required ChatParticipantRole senderRole,
     required String senderName,
     required String text,
+    ChatReply? replyTo,
+    ChatImage? image,
+  });
+
+  /// Edits the sender's own [message] (within [ChatMessage.editWindow]).
+  Future<void> editMessage({
+    required String chatId,
+    required ChatMessage message,
+    required String text,
+  });
+
+  /// Deletes the sender's own [message] for both sides.
+  Future<void> deleteMessage({
+    required String chatId,
+    required ChatMessage message,
   });
 
   /// Records that [role] has read the conversation up to now.
@@ -45,5 +60,14 @@ abstract class ChatsRepository {
     required String companyName,
     required String companyServiceId,
     required String serviceName,
+  });
+
+  /// The customer's one general chat with a company; opening it again
+  /// returns the same conversation.
+  Future<String> openCompanyChat({
+    required String customerId,
+    required String customerName,
+    required String companyId,
+    required String companyName,
   });
 }

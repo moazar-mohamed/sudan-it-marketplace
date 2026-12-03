@@ -83,7 +83,7 @@ class _ReportFormScreenState extends ConsumerState<ReportFormScreen> {
               spacing: 8,
               runSpacing: 8,
               children: [
-                for (final reason in ReportReason.values)
+                for (final reason in ReportReason.formReasons)
                   SiteChip(
                     key: ValueKey('report-reason-${reason.value}'),
                     label: reportReasonLabel(context, reason),

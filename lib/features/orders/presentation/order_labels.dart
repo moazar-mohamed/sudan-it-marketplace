@@ -36,6 +36,7 @@ extension OrderCancelReasonLabel on OrderCancelReason {
         OrderCancelReason.expired => l10n.orderCancelledExpired,
         OrderCancelReason.outOfStock => l10n.orderCancelledOutOfStock,
         OrderCancelReason.admin => l10n.orderCancelledByAdmin,
+        OrderCancelReason.customerRequest => l10n.orderCancelledAtCustomerRequest,
       };
 }
 

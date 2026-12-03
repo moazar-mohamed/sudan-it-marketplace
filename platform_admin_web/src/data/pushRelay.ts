@@ -29,6 +29,22 @@ export async function pushCityAnnouncement(announcementId: string, fetchImpl: ty
   }
 }
 
+/** Asks the relay to send Platform Admin's broadcast to the customers' and/or companies' topics. Never throws. */
+export async function pushBroadcast(broadcastId: string, fetchImpl: typeof fetch = fetch): Promise<boolean> {
+  try {
+    const token = await auth.currentUser?.getIdToken();
+    if (!token) return false;
+    const response = await fetchImpl(`${PUSH_RELAY_URL}/push`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ broadcastId }),
+    });
+    return response.ok;
+  } catch {
+    return false;
+  }
+}
+
 /** Asks the relay to push [notificationId] to the recipient's phones. Never throws. */
 export async function pushToPhone(notificationId: string, fetchImpl: typeof fetch = fetch): Promise<boolean> {
   try {

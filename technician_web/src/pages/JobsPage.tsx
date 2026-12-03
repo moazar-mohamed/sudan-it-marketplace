@@ -1,3 +1,4 @@
+import { compareVisits, visitLabel } from '../data/visit';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { arrived, byCount, dayMonth, sdg } from '../data/format';
@@ -10,7 +11,7 @@ import { BellButton, OfflineStrip, SkeletonCards, StatusBadge } from '../ui/kit'
 import { placeOf } from './HomePage';
 
 type Filter = 'all' | 'open' | 'done' | 'cancelled';
-type Sort = 'nearest' | 'newest';
+type Sort = 'visit' | 'nearest' | 'newest';
 
 const STATUS_WORDS = {
   processing: t('قيد التجهيز'),
@@ -30,7 +31,8 @@ export default function JobsPage() {
   const [queryText, setQueryText] = useState('');
   const here = location.status === 'on' ? location.point : null;
   const [sortChoice, setSortChoice] = useState<Sort | null>(null);
-  const sort: Sort = here ? sortChoice ?? 'nearest' : 'newest';
+  const anyVisit = jobs.some((j) => isOpenJob(j) && j.visit !== null);
+  const sort: Sort = sortChoice ?? (anyVisit ? 'visit' : here ? 'nearest' : 'newest');
   const [menu, setMenu] = useState(false);
   const [allDone, setAllDone] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -62,6 +64,9 @@ export default function JobsPage() {
 
   const order = (list: Job[]): Job[] => {
     if (searching) return list; // best match first
+    if (sort === 'visit') {
+      return [...list].sort((a, b) => compareVisits(a.visit, b.visit) || b.createdAt.getTime() - a.createdAt.getTime());
+    }
     if (sort === 'nearest') {
       return [...list].sort((a, b) => {
         const ak = jobDistanceKm(a, here);
@@ -160,12 +165,12 @@ export default function JobsPage() {
               style={{ minHeight: 44, fontSize: 14 }}
             >
               <Icon name="sort" small />
-              {searching ? t('ترتيب: الأنسب') : sort === 'nearest' ? t('ترتيب: الأقرب') : t('ترتيب: الأحدث')}
+              {searching ? t('ترتيب: الأنسب') : sort === 'visit' ? t('ترتيب: أقرب موعد') : sort === 'nearest' ? t('ترتيب: الأقرب') : t('ترتيب: الأحدث')}
               <Icon name="down" small />
             </button>
             {menu && (
               <div className="menu" role="menu">
-                {(['nearest', 'newest'] as Sort[]).map((s) => (
+                {((here ? ['visit', 'nearest', 'newest'] : ['visit', 'newest']) as Sort[]).map((s) => (
                   <button
                     key={s}
                     type="button"
@@ -176,7 +181,7 @@ export default function JobsPage() {
                       setMenu(false);
                     }}
                   >
-                    {s === 'nearest' ? t('الأقرب') : t('الأحدث')}
+                    {s === 'visit' ? t('أقرب موعد') : s === 'nearest' ? t('الأقرب') : t('الأحدث')}
                   </button>
                 ))}
               </div>
@@ -234,6 +239,12 @@ export default function JobsPage() {
                     <span className="minw ell">{placeOf(job)}</span>
                     {km !== null && <span style={{ flex: 'none', fontWeight: 700, color: 'var(--brand)' }}>{t('{0} كم', formatKm(km))}</span>}
                   </span>
+                  {job.visit && (
+                    <span className="row visit-line" style={{ gap: 4 }}>
+                      <Icon name="clock" small />
+                      <span className="minw ell">{visitLabel(job.visit)}</span>
+                    </span>
+                  )}
                   <span style={{ fontSize: 13, color: 'var(--muted)' }}>
                     {arrived(job.createdAt)}
                     {job.paymentStatus === 'confirmed' ? ` · ${t('الدفع مؤكد')}` : ''}
@@ -264,7 +275,7 @@ export default function JobsPage() {
                   </span>
                 </span>
                 <span dir="ltr" style={{ flex: 'none', fontSize: 14, fontWeight: 800, color: 'var(--action)' }}>
-                  {sdg(job.installationFee)}
+                  {job.kind === 'service' ? t('خدمة') : sdg(job.installationFee)}
                 </span>
               </Link>
             ))}

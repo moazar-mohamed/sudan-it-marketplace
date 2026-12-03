@@ -171,6 +171,7 @@ export function ProfilePage() {
       )}
 
       <button className="btn ghost" onClick={signOutHere}>{t('تسجيل الخروج')}</button>
+      <Link to="/delete-account" className="delete-link">{t('حذف حسابي')}</Link>
       {cityOpen && <CityPicker uid={profile.id} selectedId={cityId} onClose={() => setCityOpen(false)} />}
     </main>
   );

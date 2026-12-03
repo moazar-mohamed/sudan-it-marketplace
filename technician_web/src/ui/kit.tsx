@@ -18,7 +18,7 @@ export function jobStatus(job: Job, short = false): { label: string; tone: Tone 
     case 'completed':
       return { label: t('مكتملة'), tone: 'ok' };
     case 'out_for_delivery':
-      return { label: t('في الطريق'), tone: 'go' };
+      return { label: job.kind === 'service' ? t('قيد التنفيذ') : t('في الطريق'), tone: 'go' };
     default:
       return job.paymentStatus === 'confirmed'
         ? { label: t('قيد التجهيز'), tone: 'info' }
@@ -35,7 +35,9 @@ export function StatusBadge({ job, short, onBar }: { job: Job; short?: boolean; 
 
 export function JobSteps({ job, large }: { job: Job; large?: boolean }) {
   const labels =
-    job.deliveryMethod === 'pickup'
+    job.kind === 'service'
+      ? [job.payAfter ? t('مقبول') : t('تأكيد الدفع'), t('جاهز للبدء'), t('قيد التنفيذ'), t('اكتملت')]
+    : job.deliveryMethod === 'pickup'
       ? [t('تأكيد الدفع'), t('قيد التجهيز'), t('اكتملت')]
       : [t('تأكيد الدفع'), t('قيد التجهيز'), t('في الطريق'), t('اكتملت')];
   let at = 1;

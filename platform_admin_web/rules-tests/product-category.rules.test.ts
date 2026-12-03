@@ -197,9 +197,8 @@ describe('ordering and confirming a payment never change the category', () => {
     productSubtotal: 100,
     installationSelected: false,
     installationFee: 0,
-    // Delivery costs the standard fee (standardDeliveryFee in firestore.rules).
-    deliveryFee: 15000,
-    totalAmount: 100 + 15000,
+    deliveryFee: 0,
+    totalAmount: 100,
     deliveryAddress: 'Street',
     contactPhone: '+249911111111',
     deliveryMethod: 'delivery',

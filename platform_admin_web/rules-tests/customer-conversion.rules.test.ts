@@ -4,6 +4,7 @@
  * role and link, the notice the person reads, and the activity entry; the rules
  * check the batch as a whole. Local emulator only (npm run test:rules).
  */
+import { claimName } from './support/newCompany';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import {
@@ -259,6 +260,7 @@ function raw(options: Raw = {}) {
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
     });
+    claimName(batch, db, companyId, 'Nile Systems');
     batch.set(doc(db, 'company_private', companyId), { companyId, email: companyEmail, updatedAt: serverTimestamp() });
   }
   if (withDocument) {

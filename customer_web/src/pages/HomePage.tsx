@@ -11,6 +11,7 @@ import { companyRating, countTotal, sortProducts } from '../data/browse';
 import { useCatalog } from '../data/DataProvider';
 import { featuredServices } from '../data/featuredServices';
 import { heroOffers } from '../data/heroOffers';
+import { FirstVisitGuide } from '../components/FirstVisitGuide';
 import { HeroOffers } from '../components/HeroOffers';
 import { categoryName, hasActiveOffer, itemsCount } from '../data/format';
 import { siteStats } from '../data/homeStats';
@@ -93,6 +94,7 @@ export function HomePage() {
 
   return (
     <main className="home">
+      <FirstVisitGuide />
       <section className="home-hero">
         <div className="hero-inner">
           <h1>{t('كل التقنية')}<br />{t('في مكان واحد')}</h1>

@@ -28,7 +28,8 @@ import { adminCancellationPlan } from '../src/data/moderation';
 import { placeOrder } from './support/checkout';
 
 let env: RulesTestEnvironment;
-const DELIVERY_FEE = 15000;
+/** The platform adds no delivery charge since 2026-11-26. */
+const DELIVERY_FEE = 0;
 
 beforeAll(async () => {
   env = await initializeTestEnvironment({

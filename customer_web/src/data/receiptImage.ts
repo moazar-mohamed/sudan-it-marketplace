@@ -67,6 +67,16 @@ function encode(bitmap: ImageBitmap, longEdge: number, quality: number): Promise
  * name) and shrinks it step by step until it is within the target.
  */
 export async function prepareReceipt(file: File): Promise<ReceiptImage> {
+  const shrunk = await shrinkImage(file, TARGET_BYTES, MAX_BYTES);
+  return { fileName: jpegName(file.name), ...shrunk };
+}
+
+/** A picture for a chat message: smaller than a receipt (the rules allow 400 KB). */
+export const prepareChatImage = (file: File): Promise<{ bytes: Uint8Array; width: number; height: number }> =>
+  shrinkImage(file, 250000, 400000);
+
+/** [file] as a JPEG within [maxBytes], aiming for [targetBytes]; throws ReceiptProblem. */
+async function shrinkImage(file: File, targetBytes: number, maxBytes: number): Promise<{ bytes: Uint8Array; width: number; height: number }> {
   if (file.size === 0) throw new ReceiptProblem(UNREADABLE);
   if (file.size > MAX_PICKED_BYTES) throw new ReceiptProblem(TOO_LARGE);
   let bitmap: ImageBitmap;
@@ -79,11 +89,10 @@ export async function prepareReceipt(file: File): Promise<ReceiptImage> {
     let result: Awaited<ReturnType<typeof encode>> | null = null;
     for (const [longEdge, quality] of LADDER) {
       result = await encode(bitmap, longEdge, quality);
-      if (result.blob.size <= TARGET_BYTES) break;
+      if (result.blob.size <= targetBytes) break;
     }
-    if (!result || result.blob.size > MAX_BYTES) throw new ReceiptProblem(TOO_LARGE);
+    if (!result || result.blob.size > maxBytes) throw new ReceiptProblem(TOO_LARGE);
     return {
-      fileName: jpegName(file.name),
       bytes: new Uint8Array(await result.blob.arrayBuffer()),
       width: result.width,
       height: result.height,

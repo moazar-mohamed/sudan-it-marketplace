@@ -30,6 +30,8 @@ class Product with OfferPricing {
     this.offerPriceUsd,
     this.installationPriceUsd,
     this.usdRateApplied,
+    this.condition = 'new',
+    this.warrantyMonths = 0,
   });
 
   final String id;
@@ -92,6 +94,14 @@ class Product with OfferPricing {
   final double? installationPriceUsd;
   final double? usdRateApplied;
 
+  /// 'new' (also when the company gave none), 'used' or 'refurbished'.
+  final String condition;
+
+  /// The warranty in months; 0 means none.
+  final int warrantyMonths;
+
+  static const conditions = ['new', 'used', 'refurbished'];
+
   bool get isPricedInUsd => priceUsd != null;
 
   /// The company has not taken this product off sale (a draft or an archived
@@ -141,6 +151,8 @@ class Product with OfferPricing {
     offerPriceUsd: offerPriceUsd,
     installationPriceUsd: installationPriceUsd,
     usdRateApplied: usdRateApplied,
+    condition: condition,
+    warrantyMonths: warrantyMonths,
   );
 
   /// This product with [offerPrice] until [offerEndsAt] under [badge]; a
@@ -177,8 +189,12 @@ class Product with OfferPricing {
     hiddenReason: hiddenReason,
     status: status,
     priceUsd: priceUsd,
-    offerPriceUsd: offerPrice == null || priceUsd == null ? null : offerPriceUsd,
+    offerPriceUsd: offerPrice == null || priceUsd == null
+        ? null
+        : offerPriceUsd,
     installationPriceUsd: installationPriceUsd,
     usdRateApplied: usdRateApplied,
+    condition: condition,
+    warrantyMonths: warrantyMonths,
   );
 }

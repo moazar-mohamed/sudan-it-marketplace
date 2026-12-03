@@ -16,7 +16,7 @@ import {
 } from './jobs';
 import type { Job } from './types';
 
-const base: Job = {
+const base: Job = { kind: 'order', details: '', agreedPrice: null, payAfter: false,
   id: 'ORDER12345XYZ',
   orderStatus: 'processing',
   paymentStatus: 'confirmed',
@@ -34,6 +34,7 @@ const base: Job = {
   companyName: 'Print Hub',
   technicianId: 't1',
   technicianName: 'محمد',
+  visit: null,
   createdAt: new Date('2026-11-10T10:00:00'),
   updatedAt: null,
   cancelNote: '',
@@ -161,5 +162,22 @@ describe('who gets in', () => {
     expect(evaluateAccess('u', { role: 'customer' })).toEqual({ ok: false, reason: 'not_technician' });
     expect(evaluateAccess('u', { role: 'technician', companyId: '' })).toEqual({ ok: false, reason: 'not_technician' });
     expect(evaluateAccess('u', undefined)).toEqual({ ok: false, reason: 'not_found' });
+  });
+});
+
+describe('the visit time the company fixed', () => {
+  it('the next job is the earliest visit among the paid ones', () => {
+    const late = job({ id: 'A', visit: { date: '2026-12-03', period: 'morning' } });
+    const soon = job({ id: 'B', visit: { date: '2026-12-01', period: 'evening' } });
+    const sooner = job({ id: 'C', visit: { date: '2026-12-01', period: 'morning' } });
+    const none = job({ id: 'D', createdAt: new Date('2026-11-01T10:00:00') });
+    expect(nextJob([late, none, soon, sooner], null)?.id).toBe('C');
+    expect(nextJob([late, none], null)?.id).toBe('A');
+  });
+
+  it('a waiting payment still comes after a confirmed one', () => {
+    const waiting = job({ id: 'W', paymentStatus: 'pending_verification', visit: { date: '2026-11-29', period: 'morning' } });
+    const paid = job({ id: 'P' });
+    expect(nextJob([waiting, paid], null)?.id).toBe('P');
   });
 });

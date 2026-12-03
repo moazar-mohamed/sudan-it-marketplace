@@ -2,6 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 
 import '../../../location/domain/geo_location.dart';
 import '../../domain/entities/order_entity.dart';
+import '../../domain/entities/visit_slot.dart';
 
 class OrderModel {
   const OrderModel({
@@ -36,6 +37,11 @@ class OrderModel {
     this.cancelNote,
     this.cancelledAt,
     this.refundedAt,
+    this.cancelRequestStatus,
+    this.cancelRequestNote,
+    this.cancelRequestReply,
+    this.preferredVisit,
+    this.visit,
     required this.createdAt,
     this.updatedAt,
   });
@@ -95,6 +101,14 @@ class OrderModel {
       cancelNote: (map['cancelNote'] as String? ?? '').trim().isEmpty ? null : (map['cancelNote'] as String).trim(),
       cancelledAt: map['cancelledAt'] != null ? parseTimestamp(map['cancelledAt']) : null,
       refundedAt: map['refundedAt'] != null ? parseTimestamp(map['refundedAt']) : null,
+      cancelRequestStatus: map['cancelRequestStatus'] == 'pending' ||
+              map['cancelRequestStatus'] == 'declined'
+          ? map['cancelRequestStatus'] as String
+          : null,
+      cancelRequestNote: map['cancelRequestNote'] as String?,
+      cancelRequestReply: map['cancelRequestReply'] as String?,
+      preferredVisit: VisitSlot.fromMap(map['preferredVisit']),
+      visit: VisitSlot.fromMap(map['visit']),
       createdAt: parseTimestamp(map['createdAt']),
       updatedAt: map['updatedAt'] != null ? parseTimestamp(map['updatedAt']) : null,
     );
@@ -131,6 +145,11 @@ class OrderModel {
   final String? cancelNote;
   final DateTime? cancelledAt;
   final DateTime? refundedAt;
+  final String? cancelRequestStatus;
+  final String? cancelRequestNote;
+  final String? cancelRequestReply;
+  final VisitSlot? preferredVisit;
+  final VisitSlot? visit;
   final DateTime createdAt;
   final DateTime? updatedAt;
 
@@ -207,6 +226,11 @@ class OrderModel {
       cancelNote: cancelNote,
       cancelledAt: cancelledAt,
       refundedAt: refundedAt,
+      cancelRequestStatus: cancelRequestStatus,
+      cancelRequestNote: cancelRequestNote,
+      cancelRequestReply: cancelRequestReply,
+      preferredVisit: preferredVisit,
+      visit: visit,
       createdAt: createdAt,
       updatedAt: updatedAt,
     );

@@ -123,11 +123,12 @@ class NotificationEvents {
     required String serviceRequestId,
     required String type,
     required String serviceName,
+    String idSuffix = '',
   }) {
     return AppNotification(
       id: AppNotification.idForServiceRequest(
         serviceRequestId: serviceRequestId,
-        type: type,
+        type: '$type$idSuffix',
       ),
       recipientType: recipientType,
       recipientId: recipientId,
@@ -326,6 +327,34 @@ class NotificationEvents {
         serviceRequestId: serviceRequestId,
         type: NotificationTypes.newServiceRequest,
         serviceName: serviceName,
+      );
+
+  /// To a service request's technician ([technicianId], its own by default):
+  /// assigned, ready to start, or cancelled.
+  static AppNotification forServiceTechnician(
+    ServiceRequest request,
+    String type, {
+    String? technicianId,
+  }) {
+    final recipient = technicianId ?? request.technicianId ?? '';
+    return _buildForServiceRequest(
+      recipientType: NotificationRecipientType.technician,
+      recipientId: recipient,
+      serviceRequestId: request.id,
+      type: type,
+      serviceName: request.serviceName,
+      idSuffix: '_$recipient',
+    );
+  }
+
+  /// To the company: the technician finished a service.
+  static AppNotification serviceJobCompleted(ServiceRequest request) =>
+      _buildForServiceRequest(
+        recipientType: NotificationRecipientType.companyAdmin,
+        recipientId: request.companyId,
+        serviceRequestId: request.id,
+        type: NotificationTypes.jobCompleted,
+        serviceName: request.serviceName,
       );
 
   /// The notification for a service request moving to [status]: to the

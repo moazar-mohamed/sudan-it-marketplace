@@ -278,6 +278,7 @@ export function OrdersPage() {
                       </td>
                       <td>
                         <OrderStatusChip order={o} />
+                        {o.orderStatus === 'processing' && o.cancelRequestStatus === 'pending' && <Chip tone="warn" small>{t('طلب إلغاء')}</Chip>}
                         {o.orderStatus === 'cancelled' && o.cancelReason === 'expired' && <div className="sub">{t('انتهت مهلة الدفع')}</div>}
                         {awaitsRefund(o) && <div className="sub" style={{ color: 'var(--warn)', fontWeight: 700 }}>{t('بانتظار ردّ المبلغ')}</div>}
                         {needsTech && <div className="sub" style={{ color: 'var(--warn)', fontWeight: 700 }}>{t('الفني: غير معيّن')}</div>}

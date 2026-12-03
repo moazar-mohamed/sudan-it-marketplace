@@ -158,7 +158,7 @@ export function readImport(text: string, choices: CategoryChoice[], usdRate: num
           name, brand, imageUrl: image, imageUrls: image ? [image] : [], categoryId: category!.id, price,
           description: cell(row, 'الوصف'), specifications: {},
           isDeliveryAvailable: delivery as boolean, isInstallationAvailable: installation as boolean, installationPrice,
-          inStock: true, status: status as ProductStatus, sku, lowStockThreshold: null,
+          inStock: true, status: status as ProductStatus, sku, lowStockThreshold: null, condition: 'new', warrantyMonths: 0,
           priceUsd, installationPriceUsd, usdRateApplied: priceUsd !== null ? usdRate : null,
         }
       : null;

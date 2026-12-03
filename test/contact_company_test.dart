@@ -51,19 +51,19 @@ const _company = Company(
 );
 
 ChatConversation _inquiry({String? productId = 'real1'}) => ChatConversation(
-      id: productId != null
-          ? ChatConversation.productInquiryId('cust1', productId)
-          : ChatConversation.serviceInquiryId('cust1', 'c1_svc1'),
-      productId: productId,
-      companyServiceId: productId == null ? 'c1_svc1' : null,
-      customerId: 'cust1',
-      companyId: 'c1',
-      customerName: 'Amna Ali',
-      companyName: 'Nile Tech',
-      productName: productId == null ? '' : 'Router',
-      serviceName: productId == null ? 'Software Installation' : '',
-      createdAt: _created,
-    );
+  id: productId != null
+      ? ChatConversation.productInquiryId('cust1', productId)
+      : ChatConversation.serviceInquiryId('cust1', 'c1_svc1'),
+  productId: productId,
+  companyServiceId: productId == null ? 'c1_svc1' : null,
+  customerId: 'cust1',
+  companyId: 'c1',
+  customerName: 'Amna Ali',
+  companyName: 'Nile Tech',
+  productName: productId == null ? '' : 'Router',
+  serviceName: productId == null ? 'Software Installation' : '',
+  createdAt: _created,
+);
 
 /// Records what the Contact button asked for, and serves the conversation it
 /// then opens.
@@ -129,8 +129,7 @@ class _FakeChats extends Fake implements ChatsRepository {
   @override
   Stream<List<ChatConversation>> watchCustomerConversations(
     String customerId,
-  ) =>
-      Stream.value([?conversation]);
+  ) => Stream.value([?conversation]);
 
   @override
   Future<void> markRead({
@@ -142,13 +141,13 @@ class _FakeChats extends Fake implements ChatsRepository {
 class _FakeProfiles extends Fake implements UserProfileRepository {
   @override
   Future<UserProfile?> fetchProfile(String userId) async => UserProfile(
-        id: userId,
-        fullName: 'Amna Ali',
-        email: 'amna@example.test',
-        role: UserRole.customer,
-        createdAt: _created,
-        isActive: true,
-      );
+    id: userId,
+    fullName: 'Amna Ali',
+    email: 'amna@example.test',
+    role: UserRole.customer,
+    createdAt: _created,
+    isActive: true,
+  );
 }
 
 /// Only what the repository hands to Firestore.
@@ -177,14 +176,19 @@ Widget _app(
   _FakeChats chats, {
   Locale locale = _en,
   List<Product>? catalogue,
+  List<Product> companyCatalogue = const [],
 }) {
   return ProviderScope(
     overrides: [
+      companyProductsStreamProvider.overrideWith(
+        (ref, companyId) => Stream.value(companyCatalogue),
+      ),
       chatsRepositoryProvider.overrideWithValue(chats),
       currentUserIdProvider.overrideWithValue('cust1'),
       userProfileRepositoryProvider.overrideWithValue(_FakeProfiles()),
-      firestoreProductsStreamProvider
-          .overrideWith((ref) => Stream.value(catalogue ?? [_product()])),
+      firestoreProductsStreamProvider.overrideWith(
+        (ref) => Stream.value(catalogue ?? [_product()]),
+      ),
       resolvedCompanyProvider.overrideWith(
         (ref, companyId) => companyId == 'c1' ? _company : null,
       ),
@@ -199,11 +203,11 @@ Widget _app(
 }
 
 Finder _button(String label) => find.ancestor(
-      of: find.text(label),
-      matching: find.byWidgetPredicate(
-        (widget) => widget is FilledButton || widget is OutlinedButton,
-      ),
-    );
+  of: find.text(label),
+  matching: find.byWidgetPredicate(
+    (widget) => widget is FilledButton || widget is OutlinedButton,
+  ),
+);
 
 void main() {
   group('a question conversation, before ordering', () {
@@ -294,8 +298,9 @@ void main() {
   });
 
   group('product page: Contact next to Buy Now', () {
-    testWidgets('both buttons sit side by side in the bottom bar',
-        (tester) async {
+    testWidgets('both buttons sit side by side in the bottom bar', (
+      tester,
+    ) async {
       await tester.pumpWidget(
         _app(ProductDetailsScreen(product: _product()), _FakeChats()),
       );
@@ -315,8 +320,9 @@ void main() {
       expect(find.text('Total'), findsOneWidget);
     });
 
-    testWidgets('tapping Contact opens the conversation about this product',
-        (tester) async {
+    testWidgets('tapping Contact opens the conversation about this product', (
+      tester,
+    ) async {
       final chats = _FakeChats();
       await tester.pumpWidget(
         _app(ProductDetailsScreen(product: _product()), chats),
@@ -336,22 +342,40 @@ void main() {
       });
       expect(find.byType(ChatScreen), findsOneWidget);
       expect(find.text('Question: Router'), findsOneWidget);
+      // The product itself sits at the top: name, live price and a link.
+      final card = find.byKey(const ValueKey('chat-item-card'));
+      expect(card, findsOneWidget);
       expect(
-        find.text('A question before ordering - no order yet'),
+        find.descendant(of: card, matching: find.text('Router')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: card, matching: find.textContaining('1,000')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: card, matching: find.text('In stock')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: card, matching: find.text('View product')),
         findsOneWidget,
       );
       // There is no order or request behind it to open yet.
       expect(find.byIcon(Icons.info_outline), findsNothing);
     });
 
-    testWidgets('without a price, Contact becomes the main action',
-        (tester) async {
+    testWidgets('without a price, Contact becomes the main action', (
+      tester,
+    ) async {
       final unpriced = _product(price: null);
-      await tester.pumpWidget(_app(
-        ProductDetailsScreen(product: unpriced),
-        _FakeChats(),
-        catalogue: [unpriced],
-      ));
+      await tester.pumpWidget(
+        _app(
+          ProductDetailsScreen(product: unpriced),
+          _FakeChats(),
+          catalogue: [unpriced],
+        ),
+      );
       await tester.pump();
 
       expect(tester.widget(_button('Contact')), isA<FilledButton>());
@@ -371,13 +395,16 @@ void main() {
       await tester.tap(_button('Contact'));
       await tester.pumpAndSettle();
 
-      expect(find.text("You can't message this company right now."),
-          findsOneWidget);
+      expect(
+        find.text("You can't message this company right now."),
+        findsOneWidget,
+      );
       expect(find.byType(ChatScreen), findsNothing);
     });
 
-    testWidgets('Arabic: تواصل next to اشترِ الآن, right-to-left',
-        (tester) async {
+    testWidgets('Arabic: تواصل next to اشترِ الآن, right-to-left', (
+      tester,
+    ) async {
       await tester.pumpWidget(
         _app(
           ProductDetailsScreen(product: _product()),
@@ -416,17 +443,20 @@ void main() {
       ),
     );
 
-    testWidgets('each company offering it has both, and Contact asks it',
-        (tester) async {
+    testWidgets('each company offering it has both, and Contact asks it', (
+      tester,
+    ) async {
       final chats = _FakeChats();
-      await tester.pumpWidget(_app(
-        Scaffold(
-          body: SingleChildScrollView(
-            child: ServiceOfferCard(service: service, offer: offer),
+      await tester.pumpWidget(
+        _app(
+          Scaffold(
+            body: SingleChildScrollView(
+              child: ServiceOfferCard(service: service, offer: offer),
+            ),
           ),
+          chats,
         ),
-        chats,
-      ));
+      );
       await tester.pump();
 
       final contact = tester.getRect(_button('Contact'));
@@ -448,12 +478,46 @@ void main() {
     });
   });
 
+  testWidgets(
+    'the company sees the product asked about, sold out included, with no link',
+    (tester) async {
+      final chats = _FakeChats()..conversation = _inquiry();
+      await tester.pumpWidget(
+        _app(
+          ChatScreen(chatId: _inquiry().id, role: ChatParticipantRole.company),
+          chats,
+          catalogue: const [],
+          companyCatalogue: [_product(stock: 0)],
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final card = find.byKey(const ValueKey('chat-item-card'));
+      expect(
+        find.descendant(of: card, matching: find.text('Router')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: card, matching: find.text('Out of stock')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: card, matching: find.text('View product')),
+        findsNothing,
+      );
+    },
+  );
+
   testWidgets('the conversation list marks a question as one', (tester) async {
     final chats = _FakeChats()..conversation = _inquiry();
-    await tester.pumpWidget(_app(
-      const Scaffold(body: ChatsListScreen(role: ChatParticipantRole.customer)),
-      chats,
-    ));
+    await tester.pumpWidget(
+      _app(
+        const Scaffold(
+          body: ChatsListScreen(role: ChatParticipantRole.customer),
+        ),
+        chats,
+      ),
+    );
     await tester.pumpAndSettle();
 
     expect(find.text('Nile Tech'), findsOneWidget);

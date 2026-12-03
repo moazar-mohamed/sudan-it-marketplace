@@ -7,7 +7,7 @@ import { t } from '../i18n';
 
 const MAIN_SITE = 'https://sictm.net';
 /** A company without an account sends a join request on the customer site (the request is kept and reaches Platform Admin). */
-const JOIN_FORM = 'https://sictm.net/join-company';
+const JOIN_FORM = 'https://sictm.net/register?next=/join-company';
 
 const STORE_PATH = 'M3 9l1.5-5h15L21 9 M3 9v11h18V9 M3 9h18 M9 20v-6h6v6';
 

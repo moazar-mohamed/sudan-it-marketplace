@@ -41,8 +41,11 @@ class ChatsRepositoryImpl implements ChatsRepository {
     required ChatParticipantRole senderRole,
     required String senderName,
     required String text,
+    ChatReply? replyTo,
+    ChatImage? image,
   }) async {
-    final trimmed = text.trim();
+    var trimmed = text.trim();
+    if (trimmed.isEmpty && image != null) trimmed = ChatMessage.imageOnlyText;
     if (trimmed.isEmpty || trimmed.length > ChatMessage.maxLength) {
       throw const AppException(AppErrorCode.chatMessageInvalid);
     }
@@ -52,11 +55,41 @@ class ChatsRepositoryImpl implements ChatsRepository {
       senderRole: senderRole,
       senderName: senderName.trim(),
       text: trimmed,
+      replyTo: replyTo,
+      image: image,
     );
     // The other side's phones hear about it (in the background: sending
     // never waits for the push).
     unawaited(_pushRelay.chatMessage(chatId: chatId, messageId: messageId));
   }
+
+  @override
+  Future<void> editMessage({
+    required String chatId,
+    required ChatMessage message,
+    required String text,
+  }) async {
+    final trimmed = text.trim();
+    if (trimmed.isEmpty || trimmed.length > ChatMessage.maxLength) {
+      throw const AppException(AppErrorCode.chatSendFailed);
+    }
+    if (trimmed == message.text) return;
+    await _remoteDataSource.reviseMessage(
+      chatId: chatId,
+      message: message,
+      text: trimmed,
+    );
+  }
+
+  @override
+  Future<void> deleteMessage({
+    required String chatId,
+    required ChatMessage message,
+  }) => _remoteDataSource.reviseMessage(
+    chatId: chatId,
+    message: message,
+    text: null,
+  );
 
   @override
   Future<void> markRead({
@@ -103,5 +136,21 @@ class ChatsRepositoryImpl implements ChatsRepository {
       serviceName: serviceName,
     );
     return ChatConversation.serviceInquiryId(customerId, companyServiceId);
+  }
+
+  @override
+  Future<String> openCompanyChat({
+    required String customerId,
+    required String customerName,
+    required String companyId,
+    required String companyName,
+  }) async {
+    await _remoteDataSource.openCompanyChat(
+      customerId: customerId,
+      customerName: customerName.trim(),
+      companyId: companyId,
+      companyName: companyName.trim(),
+    );
+    return ChatConversation.companyChatId(customerId, companyId);
   }
 }

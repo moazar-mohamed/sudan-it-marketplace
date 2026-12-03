@@ -126,53 +126,6 @@ h1, h2, h3, p { margin: 0; }
   .app.tabbed .scroll > .lift, .app.tabbed .scroll > div:not(.hero), .app.tabbed .scroll > section:not(.hero) { width: 100%; max-width: 960px; margin-inline: auto; box-sizing: border-box; }
 }
 
-/* ── Laptop sign-in: the brand band fills the screen, one white card in the middle ── */
-@media (min-width: 1024px) {
-  .app.login {
-    max-width: none; height: 100%; margin: 0; border-radius: 0; box-shadow: none;
-    background:
-      radial-gradient(rgba(255, 255, 255, 0.09) 1px, transparent 1px) 0 0 / 22px 22px,
-      radial-gradient(900px 420px at 85% -10%, rgba(52, 211, 192, 0.4), transparent),
-      linear-gradient(135deg, #052b57, #0a5f86 62%, #0f8f7d);
-  }
-  .app.login .scroll { align-items: center; justify-content: safe center; gap: 18px; padding: 24px 24px 56px; box-sizing: border-box; }
-  .app.login .scroll > .hero { min-height: 0 !important; padding: 0 !important; gap: 4px !important; background: none; }
-  .app.login .scroll > .hero::after { content: none; }
-  .app.login .hero img { width: 72px !important; height: 72px !important; border-radius: 18px !important; }
-  .app.login .hero h1 { font-size: 28px !important; }
-  .app.login .scroll > main {
-    position: static; flex: none !important; width: 420px; margin: 0 !important; padding: 24px !important; box-sizing: border-box;
-    background: var(--surface); border-radius: 20px;
-    box-shadow: 0 2px 4px rgba(11, 29, 58, 0.08), 0 24px 48px -16px rgba(0, 0, 0, 0.45);
-  }
-  .app.login .scroll > main > form { padding: 0 !important; border: 0; border-radius: 0 !important; box-shadow: none; background: none; }
-  .app.login .scroll > main > p:last-child {
-    position: absolute; bottom: 20px; inset-inline: 0; margin: 0 !important; padding: 0 !important;
-    color: rgba(255, 255, 255, 0.85) !important;
-  }
-  .app.login .scroll > main > p:last-child a { color: #fff; }
-}
-/* A common laptop (1366x768, about 650px left under the browser bars): a tighter
-   version of the same page so it still fits without scrolling. */
-@media (min-width: 1024px) and (max-height: 760px) {
-  .app.login .scroll { gap: 14px; padding: 16px 24px 48px; }
-  .app.login .hero img { width: 56px !important; height: 56px !important; border-radius: 14px !important; }
-  .app.login .hero span { margin-top: 4px !important; font-size: 13px !important; }
-  .app.login .hero h1 { font-size: 24px !important; }
-  .app.login .scroll > main { padding: 20px !important; gap: 12px !important; }
-  .app.login .scroll > main > form { gap: 10px !important; }
-  .app.login .scroll > main > form .box { min-height: 46px; }
-  .app.login .scroll > main > form > button[type='button'] { min-height: 36px !important; padding-block: 2px !important; }
-  .app.login .scroll > main > .strip { padding: 8px 12px; font-size: 12.5px; }
-  .app.login .scroll > main > p:last-child { bottom: 14px; }
-}
-/* A very short laptop screen: the link goes back under the card instead of over it. */
-@media (min-width: 1024px) and (max-height: 640px) {
-  .app.login .scroll { padding-bottom: 24px; }
-  .app.login .scroll > main > p:last-child { position: static; padding-top: 8px !important; color: var(--muted) !important; }
-  .app.login .scroll > main > p:last-child a { color: var(--brand); }
-}
-
 .scroll { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; }
 /* Cards in a scrolling column keep their height (one with overflow: hidden would otherwise shrink to nothing). */
 .scroll > * { flex-shrink: 0; }
@@ -363,3 +316,31 @@ a.card { display: block; }
 .jump-latest:focus-visible { outline: 3px solid var(--action); outline-offset: 3px; }
 .jump-count { position: absolute; top: -6px; inset-inline-start: -6px; min-width: 22px; height: 22px; padding: 0 6px; border-radius: 999px; background: var(--action); color: #fff; font-size: 12px; font-weight: 800; line-height: 22px; text-align: center; box-shadow: 0 0 0 2px var(--surface); }
 @media (prefers-reduced-motion: reduce) { .jump-latest { transition: none; } }
+
+/* ── Sign-in: the same card as the company panel's and sictm.net's: logo + title + short line in one row,
+   compact white fields, green main button, a divided bottom part. ── */
+.signin { --line-strong: #c9d3e0; height: 100%; overflow-y: auto; display: grid; place-items: center; padding: 24px; box-sizing: border-box; background: var(--bg); }
+:root[data-theme='dark'] .signin { --line-strong: #34507a; }
+.signin-card { width: 100%; max-width: 420px; padding: 28px; display: flex; flex-direction: column; gap: 16px; box-sizing: border-box; }
+.signin-head { display: flex; align-items: center; gap: 12px; }
+.signin-logo { flex: none; width: 48px; height: 48px; padding: 3px; border-radius: 11px; background: #fff; border: 1px solid var(--line); box-sizing: border-box; overflow: hidden; }
+.signin-logo img { width: 100%; height: 100%; object-fit: contain; display: block; }
+.signin-head h1 { margin: 0; font-size: 20px; font-weight: 800; line-height: 1.4; }
+.signin-head p { margin: 0; font-size: 12.5px; color: var(--muted); }
+.signin .fld > label { font-size: 13px; }
+.signin .box { min-height: 42px; border: 1px solid var(--line-strong); background: var(--surface); border-radius: 10px; padding: 0; }
+.signin .box input { height: 40px; padding: 0 12px; font-size: 14px; }
+.signin .box:focus-within { outline: 0; border-color: var(--brand); box-shadow: 0 0 0 3px var(--soft); }
+.signin .eye { width: 40px; height: 40px; }
+.signin .btn { min-height: 50px; font-size: 15px; font-weight: 800; }
+.signin-err { margin: 0; padding: 10px 14px; border-radius: 12px; background: var(--err-bg); color: var(--err-ink); font-size: 14px; font-weight: 600; }
+.signin-link { align-self: flex-start; border: 0; background: none; padding: 0; color: var(--muted); font-size: 12.5px; }
+.signin-link:hover { color: var(--brand); }
+.signin-alt { display: flex; flex-direction: column; align-items: center; gap: 8px; padding-top: 16px; border-top: 1px solid var(--line); text-align: center; }
+.signin-alt p { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.7; }
+.signin-alt a { color: var(--brand); font-weight: 700; font-size: 13px; }
+
+/* The fixed visit time on a job */
+.visit-line { font-size: 13px; font-weight: 700; color: var(--brand); }
+
+.bubble-report { border: 0; background: transparent; color: var(--muted); font: inherit; text-decoration: underline; padding: 4px 8px; margin-inline-end: 6px; cursor: pointer; }

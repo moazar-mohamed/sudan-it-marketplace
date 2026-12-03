@@ -42,13 +42,15 @@ export function Shell() {
   useEffect(() => {
     if (uid) void refreshPush(uid).then(syncCityTopic);
   }, [uid]);
-  // This browser follows the announcements of the person's city, like the phones (the relay keeps it in step).
+  // This browser follows the announcements of the person's city and the platform's broadcasts,
+  // like the phones (the relay keeps it in step).
   const cityId = profile?.cityId ?? null;
   const cityNews = profile?.pushPrefs?.cityAnnouncements !== false;
+  const platformNews = profile?.pushPrefs?.announcements !== false;
   const profileLanguage = profile?.language ?? null;
   useEffect(() => {
     if (uid) void syncCityTopic();
-  }, [uid, cityId, cityNews, profileLanguage]);
+  }, [uid, cityId, cityNews, platformNews, profileLanguage]);
 
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
@@ -134,7 +136,7 @@ export function Shell() {
             <Icon d={PATHS.user} />
           </NavLink>
         ) : (
-          <Link to={loginPath(pathname + search)} className="nav-login">
+          <Link to={loginPath(pathname === '/join-company' ? '/' : pathname + search)} className="nav-login">
             <Icon d={PATHS.user} size={18} />
             <span>{t('تسجيل الدخول')}</span>
           </Link>
@@ -213,7 +215,10 @@ function SiteFooter() {
           </div>
           <div className="footer-col">
             <h3>{t('الدعم والشركات')}</h3>
+            <Link to="/how-it-works">{t('كيف يعمل الموقع')}</Link>
             <Link to="/terms">{t('الشروط والأحكام')}</Link>
+            <Link to="/privacy">{t('سياسة الخصوصية')}</Link>
+            <Link to="/delete-account">{t('حذف الحساب')}</Link>
             <Link to="/join-company">{t('سجّل شركتك')}</Link>
             <a href="https://company.sictm.net" target="_blank" rel="noopener noreferrer">{t('بوابة الشركات')}</a>
             <a href="https://tech.sictm.net" target="_blank" rel="noopener noreferrer">{t('بوابة الفني')}</a>

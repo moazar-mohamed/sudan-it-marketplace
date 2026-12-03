@@ -12,14 +12,17 @@ import '../../../../core/utils/search_ranking.dart';
 import '../../../../l10n/app_localizations.dart';
 import '../technician_format.dart';
 import '../../../../core/widgets/app_widgets.dart';
+import '../../../service_requests/presentation/service_work.dart';
 import '../technician_job_helpers.dart';
 import '../widgets/technician_widgets.dart';
 import 'technician_job_details_screen.dart';
+import 'technician_service_screen.dart';
 import '../../../../core/localization/l10n_extension.dart';
+import '../../../orders/domain/entities/visit_slot.dart';
 
 enum _JobFilter { all, open, done, cancelled }
 
-enum _JobSort { newest, nearest }
+enum _JobSort { visit, newest, nearest }
 
 /// Installation jobs assigned to the signed-in technician: searchable,
 /// filterable, and grouped into open, completed and cancelled.
@@ -35,7 +38,7 @@ class TechnicianJobsTab extends ConsumerStatefulWidget {
 class _TechnicianJobsTabState extends ConsumerState<TechnicianJobsTab> {
   final _searchController = TextEditingController();
   _JobFilter _filter = _JobFilter.all;
-  _JobSort _sort = _JobSort.newest;
+  _JobSort _sort = _JobSort.visit;
 
   @override
   void dispose() {
@@ -104,12 +107,19 @@ class _TechnicianJobsTabState extends ConsumerState<TechnicianJobsTab> {
       ),
       data: (jobs) {
         if (jobs.isEmpty) {
-          return ListView(
+          final services = ref
+              .watch(technicianServicesProvider(widget.technicianId))
+              .asData
+              ?.value;
+          return AppCenteredList(
             children: [
-              TechnicianEmptyState(
-                icon: Icons.handyman_outlined,
-                message: l10n.techNoJobsAssigned,
-              ),
+              if (services != null && services.isNotEmpty)
+                TechnicianServicesSection(technicianId: widget.technicianId)
+              else
+                TechnicianEmptyState(
+                  icon: Icons.handyman_outlined,
+                  message: l10n.techNoJobsAssigned,
+                ),
             ],
           );
         }
@@ -129,6 +139,10 @@ class _TechnicianJobsTabState extends ConsumerState<TechnicianJobsTab> {
             : searchRanked(inFilter, query, (job) => _fieldsOf(job, l10n));
 
         int compare(OrderEntity a, OrderEntity b) {
+          if (_sort == _JobSort.visit) {
+            final byVisit = compareVisits(a.visit, b.visit);
+            if (byVisit != 0) return byVisit;
+          }
           if (_sort == _JobSort.nearest) {
             final aKm = jobDistanceKm(a, position);
             final bKm = jobDistanceKm(b, position);
@@ -216,22 +230,24 @@ class _TechnicianJobsTabState extends ConsumerState<TechnicianJobsTab> {
                   const SizedBox(width: AppSpacing.s8),
                   ChoiceChip(
                     avatar: const Icon(Icons.swap_vert, size: 16),
-                    label: Text(
-                      _sort == _JobSort.newest
-                          ? l10n.tjSortNewest
-                          : l10n.tjSortNearest,
-                    ),
+                    label: Text(switch (_sort) {
+                      _JobSort.visit => l10n.techSortVisit,
+                      _JobSort.newest => l10n.tjSortNewest,
+                      _JobSort.nearest => l10n.tjSortNearest,
+                    }),
                     selected: false,
+                    // Soonest visit, then newest, then nearest, and round again.
                     onSelected: (_) => setState(
-                      () => _sort = _sort == _JobSort.newest
-                          ? _JobSort.nearest
-                          : _JobSort.newest,
+                      () => _sort = _JobSort.values[
+                          (_sort.index + 1) % _JobSort.values.length],
                     ),
                   ),
                 ],
               ),
             ),
             const SizedBox(height: AppSpacing.s8),
+            if (query.isEmpty)
+              TechnicianServicesSection(technicianId: widget.technicianId),
             if (shown.isEmpty) ...[
               TechnicianEmptyState(
                 icon: Icons.search_off,

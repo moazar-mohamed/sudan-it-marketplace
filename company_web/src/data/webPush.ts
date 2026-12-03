@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { deleteToken, getMessaging, getToken, isSupported } from 'firebase/messaging';
 import { arrayRemove, doc, getDoc, updateDoc } from 'firebase/firestore';
 import { app, db } from '../firebase';
+import { followTopics } from './pushRelay';
 
 /*
  * Pushes to this browser, when no page of the site is open. The browser's own
@@ -124,6 +125,13 @@ export async function refreshPush(uid: string): Promise<void> {
   } catch {
     // Offline or refused: the stored address is tried again next visit.
   }
+}
+
+/** Keeps this browser in the topic of the platform's broadcasts to companies, as the admin's switch says (the relay decides). */
+export async function syncTopics(): Promise<void> {
+  if ((await pushState().catch(() => 'off' as PushState)) !== 'on') return;
+  const token = storedToken();
+  if (token) await followTopics(token);
 }
 
 /** The state of this browser, and a way to change it. */

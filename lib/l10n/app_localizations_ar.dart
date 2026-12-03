@@ -249,7 +249,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get authAccountDeletedMessage =>
-      'حذف فريق المنصة هذا الحساب ولا يمكن استخدامه بعد الآن. إن كنت ترى أن هذا خطأ فيرجى التواصل مع الدعم.';
+      'حُذف هذا الحساب ولا يمكن استخدامه بعد الآن. إن كنت ترى أن هذا خطأ فيرجى التواصل مع الدعم.';
 
   @override
   String get authCompanyNotLinkedTitle => 'الحساب غير مرتبط بشركة';
@@ -882,6 +882,9 @@ class AppLocalizationsAr extends AppLocalizations {
   String get companyUpdateDenied => 'ليست لديك صلاحية لتعديل هذه الشركة.';
 
   @override
+  String get companyNameTaken => 'توجد شركة أخرى بهذا الاسم. اختر اسمًا آخر.';
+
+  @override
   String get companyUpdateFailed =>
       'تعذر تحديث ملف الشركة. يرجى المحاولة مرة أخرى.';
 
@@ -967,6 +970,11 @@ class AppLocalizationsAr extends AppLocalizations {
   @override
   String companyProductsCount(int count) {
     return 'المنتجات ($count)';
+  }
+
+  @override
+  String companyServicesCount(int count) {
+    return 'الخدمات ($count)';
   }
 
   @override
@@ -2589,6 +2597,244 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get pushOpen => 'فتح';
+
+  @override
+  String get chatItemViewProduct => 'عرض المنتج';
+
+  @override
+  String get chatItemViewService => 'عرض الخدمة';
+
+  @override
+  String get chatItemAvailable => 'متوفر';
+
+  @override
+  String get chatItemUnavailable => 'غير متوفر';
+
+  @override
+  String get chatToday => 'اليوم';
+
+  @override
+  String get chatYesterday => 'أمس';
+
+  @override
+  String get chatNewMessages => 'رسائل جديدة';
+
+  @override
+  String get chatActionReply => 'رد';
+
+  @override
+  String get chatActionCopy => 'نسخ';
+
+  @override
+  String get chatActionEdit => 'تعديل';
+
+  @override
+  String get chatActionDelete => 'حذف';
+
+  @override
+  String get chatCopied => 'تم النسخ';
+
+  @override
+  String get chatDeleteConfirm => 'حذف هذه الرسالة عند الطرفين؟';
+
+  @override
+  String get chatDraftCancel => 'إلغاء';
+
+  @override
+  String get chatDraftEditing => 'تعديل الرسالة';
+
+  @override
+  String get chatDraftReplying => 'الرد على رسالة';
+
+  @override
+  String get chatMessageDeleted => 'حُذفت هذه الرسالة';
+
+  @override
+  String get chatMessageEdited => 'معدّلة';
+
+  @override
+  String get chatEditWindowOver => 'انتهت مدة التعديل (15 دقيقة).';
+
+  @override
+  String get chatPictureSend => 'إرسال صورة';
+
+  @override
+  String get chatPictureGallery => 'من المعرض';
+
+  @override
+  String get chatPictureCamera => 'التقاط صورة';
+
+  @override
+  String get chatPictureFailed => 'تعذّر تجهيز الصورة. اختر صورة أخرى.';
+
+  @override
+  String get chatPictureCaptionHint => 'اكتب تعليقًا (اختياري) ثم أرسل';
+
+  @override
+  String get chatActionReport => 'إبلاغ';
+
+  @override
+  String get chatReportTitle => 'الإبلاغ عن رسالة';
+
+  @override
+  String get chatReportAbuse => 'إساءة';
+
+  @override
+  String get chatReportFraud => 'احتيال';
+
+  @override
+  String get chatReportSpam => 'إزعاج';
+
+  @override
+  String get chatReportNoteHint => 'ملاحظة (اختياري)';
+
+  @override
+  String get chatReportSend => 'إرسال البلاغ';
+
+  @override
+  String get chatReportSent => 'تم إرسال البلاغ. تابعه في «بلاغاتي».';
+
+  @override
+  String get chatReportDefaultDetails => 'بلاغ عن رسالة';
+
+  @override
+  String chatReportSubject(String name) {
+    return 'بلاغ عن رسالة في محادثة مع $name';
+  }
+
+  @override
+  String reportReasonChat(String reason) {
+    return 'رسالة في محادثة: $reason';
+  }
+
+  @override
+  String get productConditionTitle => 'الحالة والضمان';
+
+  @override
+  String get productConditionNew => 'جديد';
+
+  @override
+  String get productConditionUsed => 'مستعمل';
+
+  @override
+  String get productConditionRefurbished => 'مجدّد';
+
+  @override
+  String get productWarrantyMonthsLabel => 'الضمان (بالأشهر)';
+
+  @override
+  String get productWarrantyHint =>
+      'اتركه فارغًا إن لم يكن عليه ضمان. 12 = سنة.';
+
+  @override
+  String get productWarrantyInvalid => 'اكتب عددًا صحيحًا من 0 إلى 120.';
+
+  @override
+  String productWarrantyYears(int years) {
+    String _temp0 = intl.Intl.pluralLogic(
+      years,
+      locale: localeName,
+      other: 'ضمان $years سنة',
+      few: 'ضمان $years سنوات',
+      two: 'ضمان سنتين',
+      one: 'ضمان سنة',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String productWarrantyMonthsCount(int months) {
+    String _temp0 = intl.Intl.pluralLogic(
+      months,
+      locale: localeName,
+      other: 'ضمان $months شهرًا',
+      few: 'ضمان $months أشهر',
+      two: 'ضمان شهرين',
+      one: 'ضمان شهر',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get orderCancelledAtCustomerRequest =>
+      'أُلغي بناءً على طلبك، بعد موافقة الشركة.';
+
+  @override
+  String get orderCancelRequestSection => 'إلغاء الطلب';
+
+  @override
+  String get orderCancelRequestTitle => 'طلب إلغاء الطلب';
+
+  @override
+  String get orderCancelRequestHint => 'لماذا تريد الإلغاء؟';
+
+  @override
+  String get orderCancelRequestSend => 'إرسال طلب الإلغاء';
+
+  @override
+  String get orderCancelRequestSent => 'أُرسل طلب الإلغاء إلى الشركة.';
+
+  @override
+  String get orderCancelRequestButton => 'طلب إلغاء الطلب';
+
+  @override
+  String get orderCancelRequestExplain =>
+      'دفعت مبلغ هذا الطلب، لذلك تُلغيه الشركة بعد موافقتها وتعيد إليك المبلغ.';
+
+  @override
+  String get orderCancelRequestPending =>
+      'طلبت إلغاء هذا الطلب: بانتظار رد الشركة.';
+
+  @override
+  String get orderCancelRequestDeclined => 'رفضت الشركة طلب الإلغاء.';
+
+  @override
+  String get orderCancelRequestFromCustomer => 'طلب إلغاء من العميل';
+
+  @override
+  String get orderCancelRequestAccept => 'قبول وإلغاء الطلب';
+
+  @override
+  String get orderCancelRequestAcceptBody =>
+      'سيُلغى الطلب وترجع الكمية للمخزون، وتعيد المبلغ للعميل خارج التطبيق.';
+
+  @override
+  String get orderCancelRequestAccepted =>
+      'أُلغي الطلب بطلب العميل. أعد المبلغ للعميل خارج التطبيق.';
+
+  @override
+  String get orderCancelRequestDecline => 'رفض';
+
+  @override
+  String get orderCancelRequestDeclineHint => 'لماذا ترفض؟ (يراه العميل)';
+
+  @override
+  String get orderCancelRequestDeclineSent => 'أُرسل رفض طلب الإلغاء للعميل.';
+
+  @override
+  String orderCancelRequestReason(String text) {
+    return 'السبب: $text';
+  }
+
+  @override
+  String orderCancelRequestReply(String text) {
+    return 'ردّ الشركة: $text';
+  }
+
+  @override
+  String orderCancelRequestChat(String text) {
+    return 'طلب إلغاء الطلب: $text';
+  }
+
+  @override
+  String orderCancelRequestDeclinedChat(String text) {
+    return 'لم نقبل طلب الإلغاء: $text';
+  }
+
+  @override
+  String orderCancelRequestAcceptedChat(String text) {
+    return 'قبلنا طلب إلغاء الطلب #$text. سنتواصل معك لإعادة المبلغ الذي حوّلته.';
+  }
 
   @override
   String chatInquirySubject(String subject) {
@@ -4749,6 +4995,9 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
+  String get siteSimilarProducts => 'منتجات مشابهة';
+
+  @override
   String siteCompanyReplyFrom(String name) {
     return 'رد الشركة · $name';
   }
@@ -4887,5 +5136,608 @@ class AppLocalizationsAr extends AppLocalizations {
   @override
   String jumpToLatestNew(int count) {
     return '$count رسائل جديدة، الانتقال إلى آخر الرسائل';
+  }
+
+  @override
+  String get pushKindAnnouncements => 'إعلانات المنصة';
+
+  @override
+  String get pushKindAnnouncementsHint =>
+      'العروض والأخبار التي ترسلها إدارة المنصة';
+
+  @override
+  String get siteHowTitle => 'كيف يعمل الموقع';
+
+  @override
+  String get siteHowIntro =>
+      'سوق السودان للتقنية يجمع الشركات التقنية في مكان واحد: تختار وتطلب من الشركة مباشرة، وتدفع لها بالتحويل البنكي.';
+
+  @override
+  String get siteHowForCustomers => 'للعملاء';
+
+  @override
+  String get siteHowForCompanies => 'للشركات';
+
+  @override
+  String get siteHowOrderTitle => 'اطلب في أربع خطوات';
+
+  @override
+  String get siteHowSellTitle => 'بيع منتجاتك وخدماتك على المنصة';
+
+  @override
+  String get siteHowQuestions => 'أسئلة شائعة';
+
+  @override
+  String get siteHowShop => 'ابدأ التسوق';
+
+  @override
+  String get siteHowCompanyPanel => 'لديك حساب؟ لوحة الشركة';
+
+  @override
+  String get siteHowChooseTitle => 'اختر ما تحتاجه';
+
+  @override
+  String get siteHowChooseText =>
+      'تصفّح منتجات وخدمات الشركات التقنية، وقارن الأسعار والضمان.';
+
+  @override
+  String get siteHowPayTitle => 'اطلب وادفع بالتحويل';
+
+  @override
+  String get siteHowPayText =>
+      'حوّل المبلغ إلى حساب الشركة البنكي، وارفع صورة الإيصال مع الطلب.';
+
+  @override
+  String get siteHowConfirmTitle => 'الشركة تؤكد وتجهّز';
+
+  @override
+  String get siteHowConfirmText =>
+      'تراجع الشركة الإيصال وتجهّز طلبك، وتتابع معها في المحادثة.';
+
+  @override
+  String get siteHowReceiveTitle => 'استلم طلبك';
+
+  @override
+  String get siteHowReceiveText =>
+      'استلمه من الشركة أو بالتوصيل، ومعه التركيب إن طلبته.';
+
+  @override
+  String get siteHowJoinTitle => 'سجّل شركتك';
+
+  @override
+  String get siteHowJoinText =>
+      'أرسل طلب انضمام من sictm.net، ويراجعه فريق المنصة ويتواصل معك.';
+
+  @override
+  String get siteHowStoreTitle => 'جهّز متجرك';
+
+  @override
+  String get siteHowStoreText =>
+      'ادخل لوحة الشركة، وأضف منتجاتك وخدماتك وأسعارك وحسابك البنكي.';
+
+  @override
+  String get siteHowOrdersTitle => 'استقبل الطلبات';
+
+  @override
+  String get siteHowOrdersText =>
+      'يصلك كل طلب مع إيصال التحويل وتنبيه فوري. راجع الإيصال وأكّد الدفع.';
+
+  @override
+  String get siteHowDeliverTitle => 'جهّز وسلّم';
+
+  @override
+  String get siteHowDeliverText =>
+      'حدّث حالة الطلب حتى التسليم، وأرسل فنيًا للتركيب إن طلبه العميل.';
+
+  @override
+  String get siteHowQPayTitle => 'الدفع والإيصال';
+
+  @override
+  String get siteHowQPayText =>
+      'تدفع بتحويل بنكي إلى حساب الشركة مباشرة، ثم ترفع صورة الإيصال. يبقى الدفع «بانتظار التأكيد» حتى تراجعه الشركة.';
+
+  @override
+  String get siteHowQServicesTitle => 'الخدمات والفنيون';
+
+  @override
+  String get siteHowQServicesText =>
+      'اطلب خدمة مثل التركيب أو الصيانة من صفحة الخدمة، ثم تتفق معك الشركة على السعر وموعد الزيارة وترسل لك فنيًا. تدفع بإيصال تحويل قبل الزيارة أو بعد إكمال العمل، حسب الاتفاق.';
+
+  @override
+  String get siteHowQCancelTitle => 'إلغاء الطلب';
+
+  @override
+  String get siteHowQCancelText =>
+      'قبل خروج الطلب للتوصيل يمكنك طلب إلغائه مع ذكر السبب، والشركة تقرر. إذا قبلت تعيد لك المبلغ.';
+
+  @override
+  String get siteHowQWarrantyTitle => 'الضمان وحالة المنتج';
+
+  @override
+  String get siteHowQWarrantyText =>
+      'تظهر حالة المنتج (جديد أو مستعمل أو مجدّد) ومدة الضمان في صفحته قبل أن تطلب.';
+
+  @override
+  String get siteHowQProblemTitle => 'إذا واجهتك مشكلة';
+
+  @override
+  String get siteHowQProblemText =>
+      'راسل الشركة من المحادثة، أو أرسل بلاغًا لإدارة المنصة وتابع الرد عليه.';
+
+  @override
+  String get siteHowQProblemLink => 'الإبلاغ عن مشكلة';
+
+  @override
+  String get visitMorning => 'صباحًا';
+
+  @override
+  String get visitAfternoon => 'ظهرًا';
+
+  @override
+  String get visitEvening => 'مساءً';
+
+  @override
+  String visitLabel(Object day, Object period) {
+    return '$day، $period';
+  }
+
+  @override
+  String get visitTitle => 'موعد زيارة الفني';
+
+  @override
+  String get visitPickDay => 'اختر يوم الزيارة';
+
+  @override
+  String get visitConfirm => 'تأكيد';
+
+  @override
+  String get visitSuggestTitle => 'وقت مناسب لزيارة الفني';
+
+  @override
+  String get visitSuggestButton => 'اقترح وقتًا يناسبك';
+
+  @override
+  String get visitChangeSuggestion => 'تغيير الوقت المقترح';
+
+  @override
+  String get visitSuggestSent => 'أُرسل الوقت المقترح للشركة.';
+
+  @override
+  String visitSuggestedWaiting(Object time) {
+    return 'اقترحت: $time. بانتظار تثبيت الشركة للموعد.';
+  }
+
+  @override
+  String get visitNone =>
+      'لم يُحدَّد موعد بعد. تحدده الشركة وتخبرك به، ويمكنك اقتراح وقت يناسبك.';
+
+  @override
+  String get visitCheckoutTitle => 'موعد مناسب لزيارة الفني (اختياري)';
+
+  @override
+  String get visitCheckoutNote => 'الشركة تثبّت الموعد النهائي وتخبرك به.';
+
+  @override
+  String get visitNotFixed => 'لم يُثبَّت بعد';
+
+  @override
+  String visitCustomerSuggested(Object time) {
+    return 'اقترح العميل: $time';
+  }
+
+  @override
+  String get visitFix => 'تثبيت الموعد';
+
+  @override
+  String get visitMove => 'تغيير الموعد';
+
+  @override
+  String get visitFixedDone => 'ثُبّت الموعد وأُبلغ العميل والفني.';
+
+  @override
+  String visitFixedCustomerChat(Object time) {
+    return 'موعد زيارة الفني لتركيب طلبك: $time.';
+  }
+
+  @override
+  String visitMovedCustomerChat(Object time) {
+    return 'تغيّر موعد زيارة الفني إلى: $time.';
+  }
+
+  @override
+  String visitFixedTechnicianChat(Object time) {
+    return 'موعد الزيارة: $time.';
+  }
+
+  @override
+  String visitMovedTechnicianChat(Object time) {
+    return 'تغيّر موعد الزيارة إلى: $time.';
+  }
+
+  @override
+  String get techSortVisit => 'أقرب موعد';
+
+  @override
+  String techVisitOn(Object time) {
+    return 'الموعد: $time';
+  }
+
+  @override
+  String get techVisitNotFixed => 'لم تحدده الشركة بعد';
+
+  @override
+  String get siteGuideSearchTitle => 'ابحث عن أي شيء';
+
+  @override
+  String get siteGuideSearchText => 'اكتب اسم المنتج أو الماركة أو الشركة.';
+
+  @override
+  String get siteGuideProductsTitle => 'كل المنتجات';
+
+  @override
+  String get siteGuideProductsText =>
+      'قارن الأسعار، واطلب من الشركة مباشرة، وادفع بالتحويل البنكي.';
+
+  @override
+  String get siteGuideServicesTitle => 'تحتاج خدمة؟';
+
+  @override
+  String get siteGuideServicesText =>
+      'اختر الخدمة وأرسل طلبك إلى الشركة التي تقدمها.';
+
+  @override
+  String get siteGuideCompaniesTitle => 'تعرّف على الشركات';
+
+  @override
+  String get siteGuideCompaniesText =>
+      'شاهد تقييماتها ومنتجاتها والمدن التي تخدمها.';
+
+  @override
+  String get siteGuideAccountTitle => 'تصفّح بدون حساب';
+
+  @override
+  String get siteGuideAccountText =>
+      'تحتاج الحساب فقط عند الشراء أو طلب خدمة أو مراسلة شركة.';
+
+  @override
+  String get siteGuideSkip => 'تخطي الكل';
+
+  @override
+  String get siteGuideBack => 'السابق';
+
+  @override
+  String get siteGuideNext => 'التالي';
+
+  @override
+  String get siteGuideShow => 'شغّل الإرشادات';
+
+  @override
+  String siteGuideCount(int step, int total) {
+    return '$step من $total';
+  }
+
+  @override
+  String get pushGroupOrders => 'طلباتك';
+
+  @override
+  String get pushGroupMessages => 'الرسائل والردود';
+
+  @override
+  String get pushGroupNews => 'أخبار وعروض';
+
+  @override
+  String pushGroupCount(int on, int total) {
+    return 'مفعّل $on من $total';
+  }
+
+  @override
+  String get deleteAccountTitle => 'حذف الحساب';
+
+  @override
+  String get deleteAccountMine => 'حذف حسابي';
+
+  @override
+  String get deleteAccountNow => 'يُحذف فورًا';
+
+  @override
+  String get deleteAccountNow1 => 'حسابك وبريدك وبيانات ملفك';
+
+  @override
+  String get deleteAccountNow2 => 'المفضلة والإشعارات';
+
+  @override
+  String get deleteAccountNow3 => 'اسمك من تقييماتك (يبقى التقييم بدون اسم)';
+
+  @override
+  String get deleteAccountLater => 'يُحذف بعد 90 يومًا';
+
+  @override
+  String get deleteAccountLater1 => 'اسمك ورقمك وعنوانك في الطلبات السابقة';
+
+  @override
+  String get deleteAccountLater2 => 'صور الإيصالات';
+
+  @override
+  String get deleteAccountLater3 => 'المحادثات والبلاغات وسجل الاستخدام';
+
+  @override
+  String get deleteAccountWhy =>
+      'نحتفظ بها هذه المدة لمتابعة الضمان ومنع الاحتيال.';
+
+  @override
+  String get deleteAccountStays => 'يبقى في سجل الشركة';
+
+  @override
+  String get deleteAccountStays1 =>
+      'رقم الطلب والمنتج والسعر والتاريخ، بدون اسمك.';
+
+  @override
+  String get deleteAccountConfirm => 'تأكيد الحذف';
+
+  @override
+  String get deleteAccountForever =>
+      'لا يمكن التراجع عن الحذف. إن أنشأت حسابًا جديدًا فلن تعود طلباتك السابقة.';
+
+  @override
+  String get deleteAccountSure => 'أفهم أن حسابي سيُحذف نهائيًا';
+
+  @override
+  String get deleteAccountDo => 'حذف حسابي نهائيًا';
+
+  @override
+  String get deleteAccountDoGoogle => 'تأكيد بحساب Google والحذف';
+
+  @override
+  String get deleteAccountDone => 'حُذف حسابك. يمكنك متابعة التصفّح كزائر.';
+
+  @override
+  String get deleteAccountOpenWork =>
+      'لديك طلب لم يكتمل بعد. أكمله أو ألغه أولًا، ثم احذف حسابك.';
+
+  @override
+  String get deleteAccountWrongPassword => 'كلمة المرور غير صحيحة.';
+
+  @override
+  String get deleteAccountWrongGoogle => 'اختر حساب Google نفسه الذي دخلت به.';
+
+  @override
+  String get deleteAccountFailed =>
+      'تعذّر حذف الحساب. تحقق من اتصالك وحاول مرة أخرى.';
+
+  @override
+  String get privacyPolicy => 'سياسة الخصوصية';
+
+  @override
+  String get chatOptions => 'خيارات المحادثة';
+
+  @override
+  String get chatBlock => 'حظر';
+
+  @override
+  String get chatUnblock => 'إلغاء الحظر';
+
+  @override
+  String chatBlockConfirm(String name) {
+    return 'هل تريد حظر $name؟';
+  }
+
+  @override
+  String get chatBlockExplain =>
+      'لن يستطيع أي منكما مراسلة الآخر. تبقى الرسائل السابقة ظاهرة، ويمكنك إلغاء الحظر في أي وقت.';
+
+  @override
+  String get chatBlockExplainCompany =>
+      'لن يستطيع أي منكما مراسلة الآخر، إلا في محادثة طلب لم ينتهِ بعد. تبقى الرسائل السابقة ظاهرة، ويمكنكم إلغاء الحظر في أي وقت.';
+
+  @override
+  String get chatBlockOrderGoesOn => 'طلبك مستمر، وقد يتم التواصل معك بالهاتف.';
+
+  @override
+  String get chatBlocked => 'تم الحظر.';
+
+  @override
+  String get chatUnblocked => 'تم إلغاء الحظر.';
+
+  @override
+  String get chatBlockFailed => 'تعذر حفظ التغيير. يرجى المحاولة مرة أخرى.';
+
+  @override
+  String get chatBlockedByYou => 'لقد حظرت هذا الطرف.';
+
+  @override
+  String get chatCannotSend => 'لا يمكن الإرسال في هذه المحادثة.';
+
+  @override
+  String get swCancelRefund =>
+      'أرسلت إيصال الدفع. تواصل مع الشركة لتعيد لك المبلغ.';
+
+  @override
+  String get swAgreement => 'الاتفاق مع الشركة';
+
+  @override
+  String get swAgreementCompany => 'الاتفاق مع العميل';
+
+  @override
+  String get swAgreedPrice => 'السعر المتفق عليه';
+
+  @override
+  String get swPaymentTime => 'وقت الدفع';
+
+  @override
+  String get swBefore => 'قبل الزيارة';
+
+  @override
+  String get swAfter => 'بعد إكمال العمل';
+
+  @override
+  String get swAgreementHint =>
+      'إذا لم يناسبك الاتفاق، راسل الشركة أو ألغِ الطلب قبل بدء العمل.';
+
+  @override
+  String get swSuggestedTime => 'الموعد الذي اقترحته';
+
+  @override
+  String get swPayment => 'الدفع';
+
+  @override
+  String get swPayCompany => 'ادفع للشركة';
+
+  @override
+  String get swPayHint =>
+      'حوّل المبلغ إلى أحد حسابات الشركة، ثم ارفع صورة الإيصال.';
+
+  @override
+  String get swRefused =>
+      'لم تستطع الشركة تأكيد إيصالك. راجع التحويل وأرسل إيصالًا جديدًا.';
+
+  @override
+  String get swConfirmed => 'أكدت الشركة دفعك.';
+
+  @override
+  String get swSubmitted => 'وصل إيصالك، وتراجعه الشركة الآن.';
+
+  @override
+  String get swPayLater => 'تدفع هنا بعد إكمال العمل.';
+
+  @override
+  String get swReceiptFailed => 'تعذر إرسال الإيصال. يرجى المحاولة مرة أخرى.';
+
+  @override
+  String swReceiptChat(String name) {
+    return 'أرسلت إيصال الدفع لطلب «$name».';
+  }
+
+  @override
+  String get swSave => 'حفظ الاتفاق';
+
+  @override
+  String get swSaved => 'حُفظ الاتفاق وأُبلغ العميل.';
+
+  @override
+  String get swSavedNotTold =>
+      'حُفظ الاتفاق. لم تصل الرسالة للعميل، أخبره من المحادثة.';
+
+  @override
+  String get swSaveFailed => 'تعذّر حفظ الاتفاق. ربما تغيّرت حالة الطلب.';
+
+  @override
+  String get swPriceInvalid => 'اكتب السعر المتفق عليه.';
+
+  @override
+  String get swPickTechnician => 'اختر الفني';
+
+  @override
+  String get swTechnician => 'الفني';
+
+  @override
+  String get swLocked => 'أرسل العميل الإيصال، فلا يتغيّر السعر ولا وقت الدفع.';
+
+  @override
+  String swChatIntro(String name) {
+    return 'تفاصيل طلبك «$name»:';
+  }
+
+  @override
+  String swChatBefore(String price) {
+    return 'السعر: $price، والدفع قبل الزيارة.';
+  }
+
+  @override
+  String swChatAfter(String price) {
+    return 'السعر: $price، والدفع بعد إكمال العمل.';
+  }
+
+  @override
+  String swChatVisit(String time) {
+    return 'موعد الزيارة: $time.';
+  }
+
+  @override
+  String swChatTechnician(String name) {
+    return 'الفني: $name.';
+  }
+
+  @override
+  String get swCompanyWaitBefore =>
+      'بانتظار إيصال العميل. لا يبدأ العمل قبل تأكيد الدفع.';
+
+  @override
+  String get swCompanyWaitAfter => 'يدفع العميل بعد إكمال العمل.';
+
+  @override
+  String get swCompanyRefused => 'رفضت الإيصال. بانتظار إيصال جديد من العميل.';
+
+  @override
+  String get swConfirmPay => 'تأكيد الدفع';
+
+  @override
+  String get swRefuse => 'رفض الإيصال';
+
+  @override
+  String get swPayConfirmedDone => 'تم تأكيد الدفع.';
+
+  @override
+  String get swPayRefusedDone => 'رُفض الإيصال، ويستطيع العميل إرسال غيره.';
+
+  @override
+  String get swPayAnswerFailed => 'تعذّر تحديث الدفع.';
+
+  @override
+  String swChatConfirmed(String name) {
+    return 'تم تأكيد دفع طلبك «$name». شكرًا لك.';
+  }
+
+  @override
+  String swChatRefused(String name) {
+    return 'لم نستطع تأكيد إيصال طلبك «$name». راجع التحويل وأرسل إيصالًا جديدًا من صفحة الطلب.';
+  }
+
+  @override
+  String get swTagConfirmed => 'الدفع مؤكد';
+
+  @override
+  String get swTagWaiting => 'بانتظار التأكيد';
+
+  @override
+  String get swTechSection => 'طلبات الخدمات';
+
+  @override
+  String get swTechTitle => 'طلب خدمة';
+
+  @override
+  String get swTechStart => 'بدأت العمل';
+
+  @override
+  String get swTechDone => 'أكملت العمل';
+
+  @override
+  String get swTechDoneAsk =>
+      'هل أكملت العمل لدى العميل؟ لا يمكن التراجع عن ذلك.';
+
+  @override
+  String get swTechWait => 'بانتظار تأكيد دفع العميل. تبدأ بعد التأكيد.';
+
+  @override
+  String get swTechPayAfter => 'يدفع العميل للشركة بعد إكمال العمل.';
+
+  @override
+  String get notifServiceAssignedTitle => 'طلب خدمة جديد لك';
+
+  @override
+  String notifServiceAssignedBody(String product) {
+    return 'عيّنتك الشركة لخدمة «$product».';
+  }
+
+  @override
+  String get notifServiceDoneTitle => 'اكتملت خدمة';
+
+  @override
+  String notifServiceDoneBody(String product) {
+    return 'أنهى الفني الخدمة «$product».';
+  }
+
+  @override
+  String notifServiceJobCancelledBody(String product) {
+    return 'أُلغي طلب الخدمة «$product».';
   }
 }

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { doc, getDoc, updateDoc } from 'firebase/firestore';
 import { db } from '../firebase';
-import { turnPushOff, turnPushOn, usePushState, type PushState } from '../data/webPush';
+import { syncTopics, turnPushOff, turnPushOn, usePushState, type PushState } from '../data/webPush';
 import { Switch } from './kit';
 import { t } from '../i18n';
 
@@ -12,6 +12,7 @@ const KINDS = [
   { key: 'serviceRequests', label: t('طلبات الخدمات') },
   { key: 'platform', label: t('ما تفعله المنصة بمنتجاتك وطلباتك') },
   { key: 'reports', label: t('ردود البلاغات') },
+  { key: 'announcements', label: t('عروض وأخبار المنصة') },
 ] as const;
 
 function stateText(state: PushState): string {
@@ -55,7 +56,11 @@ export function PushSettings({ uid }: { uid: string }) {
     setBusy(true);
     setFailed(false);
     try {
-      if (on) setState(await turnPushOn(uid));
+      if (on) {
+        const next = await turnPushOn(uid);
+        setState(next);
+        if (next === 'on') void syncTopics();
+      }
       else {
         await turnPushOff(uid);
         setState('off');
@@ -74,6 +79,8 @@ export function PushSettings({ uid }: { uid: string }) {
     setFailed(false);
     try {
       await updateDoc(doc(db, 'users', uid), { pushPrefs: next });
+      // The broadcasts reach this browser through a topic: follow the switch at once.
+      if (key === 'announcements') void syncTopics();
     } catch {
       setPrefs(prefs);
       setFailed(true);

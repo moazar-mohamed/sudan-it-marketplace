@@ -10,6 +10,7 @@ import '../../location/data/location_service.dart';
 import '../../location/domain/geo_location.dart';
 import '../../location/presentation/location_strings.dart';
 import '../../orders/domain/entities/order_entity.dart';
+import '../../orders/domain/entities/visit_slot.dart';
 
 /// The technician's own position, asked for once and kept. Null when the
 /// phone's location is off or refused: distances are then simply not shown.
@@ -42,8 +43,8 @@ String formatKm(double km) {
 }
 
 /// The job to do next: among open jobs, the ones the company has confirmed
-/// payment for come first; then the nearest when the distance is known, else
-/// the oldest.
+/// payment for come first; then the earliest fixed visit; then the nearest
+/// when the distance is known, else the oldest.
 OrderEntity? nextJob(List<OrderEntity> jobs, GeoLocation? from) {
   final open = jobs.where(isOpenJob).toList();
   if (open.isEmpty) return null;
@@ -51,6 +52,8 @@ OrderEntity? nextJob(List<OrderEntity> jobs, GeoLocation? from) {
     final aPaid = a.paymentStatus == PaymentStatus.confirmed ? 0 : 1;
     final bPaid = b.paymentStatus == PaymentStatus.confirmed ? 0 : 1;
     if (aPaid != bPaid) return aPaid.compareTo(bPaid);
+    final byVisit = compareVisits(a.visit, b.visit);
+    if (byVisit != 0) return byVisit;
     final aKm = jobDistanceKm(a, from);
     final bKm = jobDistanceKm(b, from);
     if (aKm != null && bKm != null && aKm != bKm) return aKm.compareTo(bKm);

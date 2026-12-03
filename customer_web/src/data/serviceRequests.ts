@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'react';
 import { FirebaseError } from 'firebase/app';
-import { collection, doc, onSnapshot, query, serverTimestamp, setDoc, updateDoc, where, writeBatch } from 'firebase/firestore';
+import { Bytes, collection, doc, onSnapshot, query, serverTimestamp, setDoc, updateDoc, where, writeBatch } from 'firebase/firestore';
 import { auth, db } from '../firebase';
+import { sendMessage } from './chats';
 import { useCollection } from './hooks';
 import type { Loaded } from './hooks';
 import { mapServiceRequest } from './mappers';
 import { pushNotification } from './pushRelay';
-import type { ServiceRequest, ServiceRequestDraft, ServiceRequestStatus } from './types';
+import type { ReceiptImage, ServiceRequest, ServiceRequestDraft, ServiceRequestStatus } from './types';
 import { t } from '../i18n';
 
 // Port of the app's service request layer. A request and its conversation (same
@@ -74,6 +75,7 @@ export async function sendRequest(draft: ServiceRequestDraft): Promise<void> {
     longitude: draft.longitude,
     cityId: draft.cityId,
     contactPhone: draft.contactPhone,
+    ...(draft.preferredVisit ? { preferredVisit: { date: draft.preferredVisit.date, period: draft.preferredVisit.period } } : {}),
     status: 'pending',
     createdAt: serverTimestamp(),
     updatedAt: serverTimestamp(),
@@ -104,7 +106,9 @@ export async function sendRequest(draft: ServiceRequestDraft): Promise<void> {
   await notify({ id: draft.id, companyId: draft.companyId, serviceName: draft.serviceName }, 'new_service_request').catch(() => undefined);
 }
 
-/** The customer may withdraw a request only while the company has not answered. */
+/** The customer may withdraw a request until the work begins (as the rules say). */
+export const canCancelRequest = (r: ServiceRequest): boolean => r.status === 'pending' || r.status === 'accepted';
+
 export async function cancelRequest(request: ServiceRequest): Promise<void> {
   try {
     await updateDoc(doc(db, 'service_requests', request.id), { status: 'cancelled', updatedAt: serverTimestamp() });
@@ -112,6 +116,54 @@ export async function cancelRequest(request: ServiceRequest): Promise<void> {
     throw new RequestRefused(t('تعذر تحديث الطلب. يرجى المحاولة مرة أخرى.'));
   }
   await notify(request, 'service_request_cancelled').catch(() => undefined);
+  if (request.technicianId) await notifyTechnician(request, request.technicianId).catch(() => undefined);
+}
+
+/** The technician who was going learns there is nothing to go to. */
+async function notifyTechnician(request: ServiceRequest, technicianId: string): Promise<void> {
+  const id = `${request.id}_job_cancelled_${technicianId}`;
+  await setDoc(doc(db, 'notifications', id), {
+    id,
+    recipientType: 'technician',
+    recipientId: technicianId,
+    serviceRequestId: request.id,
+    type: 'job_cancelled',
+    productName: request.serviceName,
+    isRead: false,
+    createdAt: serverTimestamp(),
+    ...(auth.currentUser ? { senderId: auth.currentUser.uid } : {}),
+  });
+  void pushNotification(id);
+}
+
+/** A receipt may be sent now: before the visit or once the work is done, as agreed (the rules' isServicePaymentOpen). */
+export const canPay = (r: ServiceRequest): boolean =>
+  r.agreedPrice !== null &&
+  (r.paymentTiming === 'before' ? r.status === 'accepted' : r.status === 'completed') &&
+  r.paymentStatus !== 'submitted' && r.paymentStatus !== 'confirmed';
+
+/** Sends the payment's receipt with the request's new payment status, then tells the company in the chat. */
+export async function payRequest(request: ServiceRequest, customerId: string, receipt: ReceiptImage): Promise<void> {
+  const batch = writeBatch(db);
+  batch.set(doc(db, 'service_receipts', request.id), {
+    requestId: request.id,
+    customerId,
+    companyId: request.companyId,
+    fileName: receipt.fileName,
+    contentType: 'image/jpeg',
+    image: Bytes.fromUint8Array(receipt.bytes),
+    sizeBytes: receipt.bytes.length,
+    width: receipt.width,
+    height: receipt.height,
+    createdAt: serverTimestamp(),
+  });
+  batch.update(doc(db, 'service_requests', request.id), { paymentStatus: 'submitted', updatedAt: serverTimestamp() });
+  try {
+    await batch.commit();
+  } catch {
+    throw new RequestRefused(t('تعذر إرسال الإيصال. يرجى المحاولة مرة أخرى.'));
+  }
+  await sendMessage(request, customerId, t('أرسلت إيصال الدفع لطلب «{0}».', request.serviceName)).catch(() => undefined);
 }
 
 /** Newest first, sorted here so no composite index is needed. */

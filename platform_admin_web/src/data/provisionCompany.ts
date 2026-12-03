@@ -14,6 +14,7 @@ import {
   type PreparedDocumentFile,
 } from './companyDocuments';
 import { isValidEmail, normalizeEmail, passwordProblem } from './companyAccount';
+import { assertCompanyNameFree, claimCompanyName } from './companyNames';
 import { NO_IMAGE, type ImageSelection } from './imageRules';
 import { normalizeCityIds } from './cities';
 import { toGeoPoint } from './location';
@@ -193,6 +194,7 @@ export async function createCompanyWithAdminAccount(
   }
 
   const companyRef = doc(collection(deps.db, 'companies'));
+  await assertCompanyNameFree(deps.db, input.name, companyRef.id);
   const logoUrl = await deps.resolveLogo(input.logo ?? NO_IMAGE, `company-logos/${companyRef.id}`);
 
   let account: ProvisionedAccount;
@@ -205,6 +207,7 @@ export async function createCompanyWithAdminAccount(
   try {
     const batch = writeBatch(deps.db);
     batch.set(companyRef, companyDocument(input, logoUrl));
+    claimCompanyName(batch, deps.db, input.name, companyRef.id);
     batch.set(doc(deps.db, 'company_private', companyRef.id), companyPrivateDocument(companyRef.id, email));
     batch.set(
       doc(deps.db, 'company_documents', companyRef.id),

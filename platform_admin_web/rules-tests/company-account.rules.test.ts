@@ -3,6 +3,7 @@
  * password flag. Local emulator only (npm run test:rules); every user is a
  * fake identity.
  */
+import { claimName } from './support/newCompany';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import {
@@ -108,6 +109,7 @@ const provision = (
   const batch = writeBatch(db);
   if (!opts.skipCompany) {
     batch.set(doc(db, 'companies', companyId), companyDoc(opts.company));
+    claimName(batch, db, companyId, companyDoc(opts.company).name);
     // The login email lives apart from the public company document.
     batch.set(doc(db, 'company_private', companyId), { companyId, email: EMAIL, updatedAt: serverTimestamp() });
   }
@@ -153,6 +155,7 @@ describe('Platform Admin creates a company together with its admin profile', () 
       Object.entries(adminDoc('newUid', 'AbC123xYz')).filter(([key]) => key !== 'mustChangePassword'),
     );
     missing.set(doc(db, 'companies', 'AbC123xYz'), companyDoc());
+    claimName(missing, db, 'AbC123xYz', companyDoc().name);
     missing.set(doc(db, 'users', 'newUid'), withoutFlag);
     await assertFails(missing.commit());
   });

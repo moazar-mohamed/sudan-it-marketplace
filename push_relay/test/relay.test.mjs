@@ -917,6 +917,14 @@ describe('a conversation between the customer and the technician', () => {
     assert.deepEqual(google.sent.map((m) => m.token), ['phone-tech2']);
   });
 
+  it('of a service request reaches the technician it names', async () => {
+    google.docs.set('customerTechChats/svc__r1__t1', { companyId: 'c1', customerId: 'cust1', productName: 'Cameras', serviceRequestId: 'r1', technicianId: 't1' });
+    google.docs.set('customerTechChats/svc__r1__t1/messages/m1', { senderId: 'cust1', senderRole: 'customer', senderName: 'Amna', text: 'Hello', createdAt: minutesAgo(0) });
+    await call({ techChatId: 'svc__r1__t1', messageId: 'm1' }, 'token-cust1');
+    assert.deepEqual(google.sent.map((m) => m.token), ['phone-tech1']);
+    assert.equal(google.sent[0].data.orderId, 'svc__r1__t1');
+  });
+
   it('is sent once, only for its writer, and only while fresh', async () => {
     assert.equal((await call({ techChatId: 'o1', messageId: 'tc1' }, 'token-tech1')).status, 403);
     assert.equal((await call({ techChatId: 'o1', messageId: 'tc1' }, 'token-ca1')).status, 403);
@@ -939,7 +947,7 @@ describe('a conversation between the customer and the technician', () => {
   });
 });
 
-describe('a browser follows its city announcements', () => {
+describe('a browser follows its topics', () => {
   const WEB = 'web-token-cust1-abcdefghijklmnop';
   beforeEach(() => {
     const user = google.docs.get('users/cust1');
@@ -947,31 +955,123 @@ describe('a browser follows its city announcements', () => {
     user.cityId = 'khartoum';
   });
 
-  it('is put in the topic of its city and language, once', async () => {
+  it('is put in the topics of its city and of the platform, in its language, once', async () => {
     const first = await call({ webToken: WEB });
     assert.equal(first.status, 200);
-    assert.deepEqual(first.body, { topic: 'city_khartoum_ar', changed: true });
-    assert.deepEqual(google.topicOps, [['batchAdd', '/topics/city_khartoum_ar', WEB]]);
-    assert.deepEqual((await call({ webToken: WEB })).body, { topic: 'city_khartoum_ar', changed: false });
-    assert.equal(google.topicOps.length, 1);
+    assert.deepEqual(first.body, { topics: ['city_khartoum_ar', 'platform_customers_ar'], changed: true });
+    assert.deepEqual(google.topicOps, [
+      ['batchAdd', '/topics/city_khartoum_ar', WEB],
+      ['batchAdd', '/topics/platform_customers_ar', WEB],
+    ]);
+    assert.deepEqual((await call({ webToken: WEB })).body, {
+      topics: ['city_khartoum_ar', 'platform_customers_ar'],
+      changed: false,
+    });
+    assert.equal(google.topicOps.length, 2);
   });
 
-  it('moves with the city, and leaves when the switch is off', async () => {
+  it('moves with the city, and leaves a topic whose switch is off', async () => {
     await call({ webToken: WEB });
     google.docs.get('users/cust1').cityId = 'kassala';
     await call({ webToken: WEB });
-    assert.deepEqual(google.topicOps.slice(1), [
+    assert.deepEqual(google.topicOps.slice(2), [
       ['batchRemove', '/topics/city_khartoum_ar', WEB],
       ['batchAdd', '/topics/city_kassala_ar', WEB],
     ]);
     google.docs.get('users/cust1').pushPrefs = { cityAnnouncements: false };
-    assert.deepEqual((await call({ webToken: WEB })).body, { topic: null, changed: true });
+    assert.deepEqual((await call({ webToken: WEB })).body, { topics: ['platform_customers_ar'], changed: true });
     assert.deepEqual(google.topicOps.at(-1), ['batchRemove', '/topics/city_kassala_ar', WEB]);
+    google.docs.get('users/cust1').pushPrefs = { cityAnnouncements: false, announcements: false };
+    assert.deepEqual((await call({ webToken: WEB })).body, { topics: [], changed: true });
+    assert.deepEqual(google.topicOps.at(-1), ['batchRemove', '/topics/platform_customers_ar', WEB]);
+  });
+
+  it('a browser saved with one topic before broadcasts keeps it and adds the platform one', async () => {
+    const key = [...google.docs.keys()];
+    assert.ok(key.length > 0);
+    await call({ webToken: WEB });
+    const saved = [...google.docs.entries()].find(([k]) => k.startsWith('push_topics/'));
+    google.docs.set(saved[0], { topic: 'city_khartoum_ar', uid: 'cust1' });
+    google.topicOps.length = 0;
+    await call({ webToken: WEB });
+    assert.deepEqual(google.topicOps, [['batchAdd', '/topics/platform_customers_ar', WEB]]);
+  });
+
+  it('a company admin\'s browser follows the companies\' broadcasts only', async () => {
+    google.idTokens.set('token-ca1', 'ca1');
+    google.docs.get('users/ca1').fcmTokens = ['phone-ca1', 'web-token-ca1-abcdefghijklmnop'];
+    const r = await call({ webToken: 'web-token-ca1-abcdefghijklmnop' }, 'token-ca1');
+    assert.deepEqual(r.body, { topics: ['platform_companies_ar'], changed: true });
   });
 
   it('only for one of the caller\'s own addresses', async () => {
     assert.equal((await call({ webToken: 'someone-elses-token-0123456789' })).status, 403);
     assert.equal((await call({ webToken: 'bad token!' })).status, 400);
     assert.equal(google.topicOps.length, 0);
+  });
+});
+
+describe('a broadcast from Platform Admin', () => {
+  beforeEach(() => {
+    google.idTokens.set('token-pa', 'pa');
+    google.idTokens.set('token-pa-off', 'pa_off');
+    const put = (key, data) => google.docs.set(key, data);
+    put('users/pa', { role: 'platform_admin', isActive: true });
+    put('users/pa_off', { role: 'platform_admin', isActive: false });
+    const base = {
+      titleAr: 'عروض الجمعة', bodyAr: 'خصومات على الراوترات.', titleEn: 'Friday offers', bodyEn: 'Router discounts.',
+      linkUrl: 'https://sictm.net/offers', senderId: 'pa', senderName: 'Admin', createdAt: minutesAgo(1),
+    };
+    put('platform_broadcasts/b_all', { ...base, audience: 'all' });
+    put('platform_broadcasts/b_cust', { ...base, audience: 'customers', titleEn: '', bodyEn: '', linkUrl: '' });
+    put('platform_broadcasts/b_comp', { ...base, audience: 'companies', linkUrl: 'https://evil.example/' });
+    put('platform_broadcasts/b_off', { ...base, audience: 'all', senderId: 'pa_off' });
+  });
+
+  it('to everyone: the customers\' and the companies\' topics, each language, once', async () => {
+    const first = await call({ broadcastId: 'b_all' }, 'token-pa');
+    assert.equal(first.status, 200);
+    assert.deepEqual(first.body, { sent: 4, failed: 0 });
+    assert.deepEqual(google.sent.map((m) => m.topic), [
+      'platform_customers_ar', 'platform_customers_en', 'platform_companies_ar', 'platform_companies_en',
+    ]);
+    assert.equal(google.sent[0].notification.title, 'عروض الجمعة');
+    assert.equal(google.sent[1].notification.title, 'Friday offers');
+    assert.deepEqual(google.sent[0].data, { type: 'platform_broadcast', broadcastId: 'b_all', link: 'https://sictm.net/offers' });
+    const saved = google.docs.get('platform_broadcasts/b_all');
+    assert.equal(saved.sent, 4);
+    assert.ok(saved.sentAt instanceof Date);
+
+    assert.deepEqual((await call({ broadcastId: 'b_all' }, 'token-pa')).body, { skipped: 'already_sent' });
+    assert.equal(google.sent.length, 4);
+  });
+
+  it('to customers only; with no English the Arabic is sent to English phones too', async () => {
+    await call({ broadcastId: 'b_cust' }, 'token-pa');
+    assert.deepEqual(google.sent.map((m) => m.topic), ['platform_customers_ar', 'platform_customers_en']);
+    assert.equal(google.sent[1].notification.title, 'عروض الجمعة');
+    assert.equal(google.sent[1].data.link, undefined);
+  });
+
+  it('to companies only, and a link to another site is dropped', async () => {
+    await call({ broadcastId: 'b_comp' }, 'token-pa');
+    assert.deepEqual(google.sent.map((m) => m.topic), ['platform_companies_ar', 'platform_companies_en']);
+    assert.equal(google.sent[0].data.link, undefined);
+  });
+
+  it('only for the active Platform Admin who wrote it, while it is fresh', async () => {
+    assert.equal((await call({ broadcastId: 'b_all' }, 'token-cust1')).status, 403);
+    assert.equal((await call({ broadcastId: 'b_off' }, 'token-pa-off')).status, 403);
+    google.docs.get('platform_broadcasts/b_all').createdAt = minutesAgo(30);
+    assert.equal((await call({ broadcastId: 'b_all' }, 'token-pa')).status, 409);
+    assert.equal((await call({ broadcastId: 'nope' }, 'token-pa')).status, 404);
+    assert.equal(google.sent.length, 0);
+  });
+
+  it('refuses an unknown audience and asks for exactly one thing', async () => {
+    google.docs.get('platform_broadcasts/b_all').audience = 'technicians';
+    assert.equal((await call({ broadcastId: 'b_all' }, 'token-pa')).status, 422);
+    assert.equal((await call({ broadcastId: 'b_cust', notificationId: 'n1' }, 'token-pa')).status, 400);
+    assert.equal(google.sent.length, 0);
   });
 });

@@ -53,7 +53,7 @@ export function RegisterPage() {
   }
 
   return (
-    <AuthCard title={t('إنشاء حساب')} subtitle={t('أنشئ حسابًا للبدء.')} back={next}>
+    <AuthCard title={t('إنشاء حساب')} subtitle={next.startsWith('/join-company') ? t('أنشئ حسابًا لتقديم طلب تسجيل شركتك.') : t('أنشئ حسابًا للبدء.')} back={next}>
       <form onSubmit={submit} noValidate>
         <label className="field">
           {t('الاسم الكامل')}

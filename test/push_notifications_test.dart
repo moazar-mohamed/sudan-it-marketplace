@@ -9,6 +9,7 @@ import 'package:sudan_it_marketplace/features/auth/domain/entities/user_role.dar
 import 'package:sudan_it_marketplace/features/chats/data/datasources/chats_remote_data_source.dart';
 import 'package:sudan_it_marketplace/features/chats/data/repositories/chats_repository_impl.dart';
 import 'package:sudan_it_marketplace/features/chats/domain/entities/chat_conversation.dart';
+import 'package:sudan_it_marketplace/features/chats/domain/entities/chat_message.dart';
 import 'package:sudan_it_marketplace/features/chats/presentation/chat_screen.dart';
 import 'package:sudan_it_marketplace/features/company_admin/presentation/orders/company_order_details_screen.dart';
 import 'package:sudan_it_marketplace/features/notifications/data/datasources/notifications_remote_data_source.dart';
@@ -72,6 +73,8 @@ class _FakeChatsRemote extends Fake implements ChatsRemoteDataSource {
     required ChatParticipantRole senderRole,
     required String senderName,
     required String text,
+    ChatReply? replyTo,
+    ChatImage? image,
   }) async =>
       'msg-7';
 }
@@ -353,6 +356,21 @@ void main() {
         ),
         isNull,
       );
+      // The same two pushes for a service request.
+      final service = pushDestination(
+        {'type': 'customer_tech_chat_message', 'orderId': 'svc__r1__t1', 'role': 'customer'},
+        _profile(UserRole.customer),
+      );
+      expect((service as ServiceRequestDestination).requestId, 'r1');
+      for (final data in [
+        {'type': 'customer_tech_chat_message', 'orderId': 'svc__r1__t1', 'role': 'technician'},
+        {'type': 'technician_assigned', 'serviceRequestId': 'r1', 'recipientType': 'technician'},
+      ]) {
+        expect(
+          pushDestination(data, _profile(UserRole.technician, companyId: 'c1')),
+          isA<TechnicianServiceDestination>(),
+        );
+      }
       expect(pushDestination({'type': 'chat_message'}, _profile(UserRole.customer)), isNull);
       expect(pushDestination({}, _profile(UserRole.customer)), isNull);
     });

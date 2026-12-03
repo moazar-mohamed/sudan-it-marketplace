@@ -16,6 +16,7 @@ import '../../../customer_dashboard/presentation/widgets/category_browse.dart'
     show brandsOf;
 import '../../../offers/presentation/offer_price.dart';
 import '../../../products/domain/entities/product.dart';
+import '../../../products/presentation/product_condition_label.dart';
 import '../../../products/domain/usd_pricing.dart';
 import '../../../products/presentation/products_providers.dart';
 import '../../../products/presentation/usd_format.dart';
@@ -72,6 +73,8 @@ class _ProductFormScreenState extends ConsumerState<ProductFormScreen> {
 
   late bool _inStock;
   late bool _deliveryAvailable;
+  late String _condition;
+  late final TextEditingController _warrantyController;
   late bool _installationAvailable;
 
   /// The prices are typed in US dollars.
@@ -98,13 +101,20 @@ class _ProductFormScreenState extends ConsumerState<ProductFormScreen> {
     _descriptionController = TextEditingController(
       text: product?.description ?? '',
     );
-    final typedInstallation =
-        _inUsd ? product!.installationPriceUsd : product?.installationPrice;
+    final typedInstallation = _inUsd
+        ? product!.installationPriceUsd
+        : product?.installationPrice;
     _installationPriceController = TextEditingController(
       text: typedInstallation == null ? '' : _numberText(typedInstallation),
     );
     _inStock = product?.inStock ?? true;
     _deliveryAvailable = product?.isDeliveryAvailable ?? true;
+    _condition = product?.condition ?? 'new';
+    _warrantyController = TextEditingController(
+      text: product == null || product.warrantyMonths == 0
+          ? ''
+          : '${product.warrantyMonths}',
+    );
     _installationAvailable = product?.isInstallationAvailable ?? false;
     for (final entry
         in product?.specifications.entries ??
@@ -122,6 +132,7 @@ class _ProductFormScreenState extends ConsumerState<ProductFormScreen> {
     _stockController.dispose();
     _descriptionController.dispose();
     _installationPriceController.dispose();
+    _warrantyController.dispose();
     for (final row in _specRows) {
       row.dispose();
     }
@@ -212,7 +223,8 @@ class _ProductFormScreenState extends ConsumerState<ProductFormScreen> {
     if (existing != null && existing.hasActiveOffer) {
       final offerUsd = existing.offerPriceUsd;
       final offer = existing.offerPrice!;
-      if ((offerUsd != null && usd <= offerUsd) || _inPounds(value!)! <= offer) {
+      if ((offerUsd != null && usd <= offerUsd) ||
+          _inPounds(value!)! <= offer) {
         return context.l10n.formPriceBelowOffer(
           offerUsd != null
               ? '${formatUsdAmount(offerUsd)} \$'
@@ -224,13 +236,16 @@ class _ProductFormScreenState extends ConsumerState<ProductFormScreen> {
   }
 
   void _setUsdRate() => showUsdRateSheet(
-        context,
-        companyId: widget.companyId,
-        currentRate: _usdRate,
-        products:
-            ref.read(companyProductsStreamProvider(widget.companyId)).asData?.value ??
-                const [],
-      );
+    context,
+    companyId: widget.companyId,
+    currentRate: _usdRate,
+    products:
+        ref
+            .read(companyProductsStreamProvider(widget.companyId))
+            .asData
+            ?.value ??
+        const [],
+  );
 
   void _addSpecRow() {
     setState(() => _specRows.add(_SpecRow()));
@@ -322,14 +337,16 @@ class _ProductFormScreenState extends ConsumerState<ProductFormScreen> {
       offerPrice: !keepsOffer
           ? null
           : offerUsd != null
-              ? UsdPricing.offer(offerUsd, rate!)
-              : existing.offerPrice,
+          ? UsdPricing.offer(offerUsd, rate!)
+          : existing.offerPrice,
       offerEndsAt: existing?.offerEndsAt,
       offerBadge: existing?.offerBadge,
       priceUsd: rate == null ? null : typedPrice,
       offerPriceUsd: offerUsd,
       installationPriceUsd: rate == null ? null : typedInstallation,
       usdRateApplied: rate,
+      condition: _condition,
+      warrantyMonths: int.tryParse(_warrantyController.text.trim()) ?? 0,
     );
 
     final error = existing == null
@@ -361,8 +378,11 @@ class _ProductFormScreenState extends ConsumerState<ProductFormScreen> {
     // is stored in the app, so new and moved categories appear straight away.
     final categoriesLoaded = ref.watch(allCategoriesProvider).hasValue;
     // Watched so the pounds under the dollar fields follow a new rate.
-    final usdRate =
-        ref.watch(companyStreamProvider(widget.companyId)).asData?.value?.usdRate;
+    final usdRate = ref
+        .watch(companyStreamProvider(widget.companyId))
+        .asData
+        ?.value
+        ?.usdRate;
     final categoryTree = ref.watch(categoryTreeProvider);
 
     Widget sectionTitle(String title) => Padding(
@@ -570,6 +590,42 @@ class _ProductFormScreenState extends ConsumerState<ProductFormScreen> {
                   icon: Icons.add,
                   label: context.l10n.formAddSpec,
                 ),
+              ),
+              sectionTitle(context.l10n.productConditionTitle),
+              Wrap(
+                spacing: 8,
+                children: [
+                  for (final c in Product.conditions)
+                    ChoiceChip(
+                      key: ValueKey('product-condition-$c'),
+                      label: Text(productConditionLabel(context, c)),
+                      selected: _condition == c,
+                      onSelected: _isSaving
+                          ? null
+                          : (_) => setState(() => _condition = c),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              AppTextField(
+                key: const ValueKey('product-warranty'),
+                label: context.l10n.productWarrantyMonthsLabel,
+                hint: context.l10n.productWarrantyHint,
+                optional: true,
+                controller: _warrantyController,
+                enabled: !_isSaving,
+                keyboardType: TextInputType.number,
+                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                prefixIcon: Icons.verified_outlined,
+                validator: (value) {
+                  final text = value?.trim() ?? '';
+                  if (text.isEmpty) return null;
+                  final months = int.tryParse(text);
+                  if (months == null || months < 0 || months > 120) {
+                    return context.l10n.productWarrantyInvalid;
+                  }
+                  return null;
+                },
               ),
               sectionTitle(context.l10n.checkoutDelivery),
               SwitchListTile(

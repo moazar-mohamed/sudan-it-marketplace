@@ -32,9 +32,9 @@ function wordsOf(n: Notice, placeOf: (orderId: string) => string): Pick<Item, 'i
     case 'technician_assigned':
       return { icon: 'wrench', iconBg: 'var(--soft)', iconFg: 'var(--soft-ink)', title: t('مهمة جديدة أُسندت إليك'), body: product };
     case 'job_ready':
-      return { icon: 'check', iconBg: 'var(--ok-bg)', iconFg: 'var(--ok)', title: t('أكدت الشركة الدفع'), body: t('{0}. المهمة جاهزة، ابدأ التوصيل متى كنت جاهزًا.', product) };
+      return { icon: 'check', iconBg: 'var(--ok-bg)', iconFg: 'var(--ok)', title: t('أكدت الشركة الدفع'), body: t('{0}. المهمة جاهزة، ابدأ متى كنت جاهزًا.', product) };
     case 'job_cancelled':
-      return { icon: 'close', iconBg: 'var(--err-bg)', iconFg: 'var(--err-ink)', title: t('ألغت الشركة مهمة'), body: t('{0}. لا داعي للذهاب.', product) };
+      return { icon: 'close', iconBg: 'var(--err-bg)', iconFg: 'var(--err-ink)', title: t('أُلغيت مهمة'), body: t('{0}. لا داعي للذهاب.', product) };
     default:
       return { icon: 'bell', iconBg: 'var(--soft)', iconFg: 'var(--soft-ink)', title: t('إشعار من الشركة'), body: product };
   }

@@ -1,7 +1,7 @@
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { Icon, PATHS } from '../components/Icon';
 import { LANGUAGES, switchLanguage } from '../components/LanguageSwitch';
-import { PushSettings } from '../components/PushSettings';
+import { PushGroupPage, PushSettings } from '../components/PushSettings';
 import { PageTitle } from '../components/PageTitle';
 import { useCatalog } from '../data/DataProvider';
 import { useTheme } from '../theme';
@@ -18,6 +18,9 @@ const THEMES: { value: ThemeChoice; label: string; hint?: string }[] = [
 export function SettingsPage() {
   const { choice, pick } = useTheme();
   const { profile } = useCatalog();
+  const [params] = useSearchParams();
+  const group = params.get('notifications');
+  if (profile && group) return <PushGroupPage profile={profile} group={group} />;
 
   // A visitor changes the look and the language on this device; the rest needs an account.
   const changeLanguage = (next: Language) => switchLanguage(profile?.id ?? null, next);
@@ -57,6 +60,10 @@ export function SettingsPage() {
         <Link className="row" to="/reports">
           <Icon d={PATHS.box} />
           <span className="grow">{t('بلاغاتي')}</span>
+        </Link>
+        <Link className="row" to="/privacy">
+          <Icon d={PATHS.lock} />
+          <span className="grow">{t('سياسة الخصوصية')}</span>
         </Link>
       </section>
     </main>

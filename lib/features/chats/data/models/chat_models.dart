@@ -47,8 +47,39 @@ class ChatModels {
       text: data['text'] as String? ?? '',
       createdAt: _date(data, 'createdAt') ?? DateTime.now(),
       isPending: snapshot.metadata.hasPendingWrites,
+      replyTo: _reply(data['replyTo']),
+      editedAt: _date(data, 'editedAt'),
+      deleted: data['deleted'] == true,
+      editCount: (data['editCount'] as num?)?.toInt() ?? 0,
+      image: data['image'] is Blob
+          ? ChatImage(
+              bytes: (data['image'] as Blob).bytes,
+              width: (data['imageWidth'] as num?)?.toInt() ?? 0,
+              height: (data['imageHeight'] as num?)?.toInt() ?? 0,
+            )
+          : null,
     );
   }
+
+  static ChatReply? _reply(Object? value) {
+    if (value is! Map) return null;
+    final id = value['id'];
+    if (id is! String || id.isEmpty) return null;
+    return ChatReply(
+      id: id,
+      text: value['text'] as String? ?? '',
+      senderRole:
+          ChatParticipantRole.fromValue(value['senderRole'] as String?) ??
+          ChatParticipantRole.customer,
+    );
+  }
+
+  /// The quote a reply carries.
+  static Map<String, dynamic> replyMap(ChatReply reply) => {
+    'id': reply.id,
+    'text': ChatReply.excerpt(reply.text),
+    'senderRole': reply.senderRole.value,
+  };
 
   /// The conversation written together with a brand-new service request.
   static Map<String, dynamic> serviceRequestChatCreateMap({
@@ -144,6 +175,25 @@ class ChatModels {
       ),
       'companyServiceId': companyServiceId,
     };
+  }
+
+  static Map<String, dynamic> companyChatCreateMap({
+    required String customerId,
+    required String companyId,
+    required String customerName,
+    required String companyName,
+  }) {
+    return _createMap(
+      id: ChatConversation.companyChatId(customerId, companyId),
+      serviceRequestId: null,
+      orderId: null,
+      customerId: customerId,
+      companyId: companyId,
+      customerName: customerName,
+      companyName: companyName,
+      serviceName: '',
+      productName: '',
+    );
   }
 
   static Map<String, dynamic> _createMap({

@@ -9,6 +9,7 @@ import {
 } from 'firebase/firestore';
 import { auth, db } from '../firebase';
 import { pushJobChatMessage, pushTechChatMessage, pushToPhone } from './pushRelay';
+import { techChatId } from './jobs';
 import { MESSAGE_MAX, NOTE_MAX, type ChatKind, type Job, type OrderStatus } from './types';
 
 /*
@@ -48,7 +49,7 @@ async function settle(write: Promise<unknown>): Promise<WriteResult> {
 async function notify(
   recipientType: 'customer' | 'company_admin',
   recipientId: string,
-  type: 'out_for_delivery' | 'order_completed' | 'job_completed',
+  type: 'out_for_delivery' | 'order_completed' | 'job_completed' | 'service_request_in_progress' | 'service_request_completed',
   job: Job,
 ): Promise<void> {
   const id = `${job.id}_${type}`;
@@ -56,7 +57,7 @@ async function notify(
     id,
     recipientType,
     recipientId,
-    orderId: job.id,
+    ...(job.kind === 'service' ? { serviceRequestId: job.id } : { orderId: job.id }),
     type,
     productName: job.productName,
     isRead: false,
@@ -72,6 +73,7 @@ async function notify(
 
 /** Moves [job] one step on (out for delivery, or completed), then tells the customer (and, when finished, the company). */
 export async function advanceJob(job: Job, next: OrderStatus): Promise<WriteResult> {
+  if (job.kind === 'service') return advanceService(job, next);
   const result = await settle(
     updateDoc(doc(db, 'orders', job.id), { orderStatus: next, updatedAt: serverTimestamp() }),
   );
@@ -84,10 +86,19 @@ export async function advanceJob(job: Job, next: OrderStatus): Promise<WriteResu
   return result;
 }
 
+/** The same steps for a service request, which has its own words for them. */
+async function advanceService(job: Job, next: OrderStatus): Promise<WriteResult> {
+  const status = next === 'completed' ? 'completed' : 'in_progress';
+  const result = await settle(updateDoc(doc(db, 'service_requests', job.id), { status, updatedAt: serverTimestamp() }));
+  void notify('customer', job.customerId, status === 'completed' ? 'service_request_completed' : 'service_request_in_progress', job);
+  if (status === 'completed') void notify('company_admin', job.companyId, 'job_completed', job);
+  return result;
+}
+
 /** Completed first; the remark for the company after it. A failed remark never undoes the completion. */
 export async function finishJob(job: Job, note: string, authorName: string): Promise<{ result: WriteResult; noteSaved: boolean }> {
   const result = await advanceJob(job, 'completed');
-  if (!note.trim()) return { result, noteSaved: true };
+  if (!note.trim() || job.kind === 'service') return { result, noteSaved: true };
   try {
     await addNote(job, note, authorName, 'completion');
     return { result, noteSaved: true };
@@ -173,7 +184,8 @@ export async function sendJobMessage(job: Job, text: string, senderName: string,
 export async function sendCustomerMessage(job: Job, text: string, senderName: string, existing: boolean): Promise<WriteResult> {
   const trimmed = text.trim();
   if (!trimmed || trimmed.length > MESSAGE_MAX) throw Object.assign(new Error('invalid'), { code: 'invalid-argument' });
-  const chatRef = doc(db, 'customerTechChats', job.id);
+  const chatId = techChatId(job);
+  const chatRef = doc(db, 'customerTechChats', chatId);
   const messageRef = doc(collection(chatRef, 'messages'));
   const last = {
     lastMessageId: messageRef.id,
@@ -195,8 +207,9 @@ export async function sendCustomerMessage(job: Job, text: string, senderName: st
   if (existing) batch.update(chatRef, last);
   else
     batch.set(chatRef, {
-      id: job.id,
-      orderId: job.id,
+      id: chatId,
+      orderId: chatId,
+      ...(job.kind === 'service' ? { serviceRequestId: job.id, technicianId: job.technicianId } : {}),
       companyId: job.companyId,
       customerId: job.customerId,
       productName: job.productName,
@@ -205,13 +218,13 @@ export async function sendCustomerMessage(job: Job, text: string, senderName: st
     });
   const result = await settle(batch.commit());
   // The customer's phone or browser hears of it (best effort).
-  if (result === 'sent') void pushTechChatMessage(job.id, messageRef.id);
+  if (result === 'sent') void pushTechChatMessage(chatId, messageRef.id);
   return result;
 }
 
 /** Best effort: a failure only leaves the unread mark on. */
-export function markChatRead(orderId: string, kind: ChatKind = 'company'): void {
-  updateDoc(doc(db, kind === 'customer' ? 'customerTechChats' : 'jobChats', orderId), { technicianLastReadAt: serverTimestamp() }).catch(() => undefined);
+export function markChatRead(chatId: string, kind: ChatKind = 'company'): void {
+  updateDoc(doc(db, kind === 'customer' ? 'customerTechChats' : 'jobChats', chatId), { technicianLastReadAt: serverTimestamp() }).catch(() => undefined);
 }
 
 /** Deletes a notification for good (the rules let only its recipient do it). */

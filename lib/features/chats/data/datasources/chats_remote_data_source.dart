@@ -17,6 +17,17 @@ abstract class ChatsRemoteDataSource {
     required ChatParticipantRole senderRole,
     required String senderName,
     required String text,
+    ChatReply? replyTo,
+    ChatImage? image,
+  });
+
+  /// Edits ([text]) or deletes (null) [message], keeping the replaced text in
+  /// its history (for Platform Admin) and the chat's preview when it is the
+  /// last message.
+  Future<void> reviseMessage({
+    required String chatId,
+    required ChatMessage message,
+    required String? text,
   });
 
   Future<void> markRead({
@@ -40,5 +51,12 @@ abstract class ChatsRemoteDataSource {
     required String companyName,
     required String companyServiceId,
     required String serviceName,
+  });
+
+  Future<void> openCompanyChat({
+    required String customerId,
+    required String customerName,
+    required String companyId,
+    required String companyName,
   });
 }

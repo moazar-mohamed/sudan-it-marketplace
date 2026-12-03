@@ -4,6 +4,7 @@
  * request sent to a company that does not serve the customer's city.
  * Local emulator only (npm run test:rules); every user is a fake identity.
  */
+import { setNewCompany } from './support/newCompany';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import {
@@ -67,8 +68,8 @@ const order = (id: string, customerId: string, companyId: string, productId: str
   productSubtotal: 100,
   installationSelected: false,
   installationFee: 0,
-  deliveryFee: 15000,
-  totalAmount: 15100,
+  deliveryFee: 0,
+  totalAmount: 100,
   deliveryAddress: 'Street 15',
   contactPhone: '+249912345678',
   deliveryMethod: 'delivery',
@@ -229,8 +230,8 @@ describe('the service cities of a company', () => {
 
   it('Platform Admin can create a company that serves chosen cities', async () => {
     const base = { name: 'New Co', status: 'active', createdAt: serverTimestamp(), updatedAt: serverTimestamp() };
-    await assertSucceeds(setDoc(doc(as('pa'), 'companies', 'new1'), { ...base, serviceCityIds: ['khartoum', 'bahri'] }));
-    await assertFails(setDoc(doc(as('pa'), 'companies', 'new2'), { ...base, serviceCityIds: ['atlantis'] }));
+    await assertSucceeds(setNewCompany(as('pa'), 'new1', { ...base, serviceCityIds: ['khartoum', 'bahri'] }));
+    await assertFails(setNewCompany(as('pa'), 'new2', { ...base, name: 'Other Co', serviceCityIds: ['atlantis'] }));
   });
 });
 

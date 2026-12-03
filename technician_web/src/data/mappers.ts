@@ -1,3 +1,4 @@
+import { readVisitSlot } from './visit';
 import { Timestamp, type DocumentData } from 'firebase/firestore';
 import type { ChatMessage, ChatRole, Company, Job, JobChat, Note, Notice, OrderStatus, TechnicianRecord } from './types';
 
@@ -19,6 +20,10 @@ const role = (v: unknown): ChatRole | null => (v === 'technician' || v === 'comp
 export function mapJob(id: string, d: DocumentData, pendingSync = false): Job {
   return {
     id,
+    kind: 'order',
+    details: '',
+    agreedPrice: null,
+    payAfter: false,
     orderStatus: status(d.orderStatus),
     paymentStatus: d.paymentStatus === 'confirmed' ? 'confirmed' : 'pending_verification',
     deliveryMethod: d.deliveryMethod === 'pickup' ? 'pickup' : 'delivery',
@@ -35,12 +40,38 @@ export function mapJob(id: string, d: DocumentData, pendingSync = false): Job {
     companyName: str(d.companyName),
     technicianId: str(d.technicianId),
     technicianName: str(d.technicianName),
+    visit: readVisitSlot(d.visit),
     // A job this device just changed has no server time yet.
     createdAt: asDate(d.createdAt) ?? new Date(),
     updatedAt: asDate(d.updatedAt),
     cancelNote: str(d.cancelNote),
     cancelledAt: asDate(d.cancelledAt),
     pendingSync,
+  };
+}
+
+/** A service request assigned to this technician, as a job. */
+export function mapServiceJob(id: string, d: DocumentData, pendingSync = false): Job {
+  return {
+    ...mapJob(id, d, pendingSync),
+    kind: 'service',
+    details: str(d.details),
+    agreedPrice: numOrNull(d.agreedPrice),
+    payAfter: d.paymentTiming === 'after',
+    orderStatus:
+      d.status === 'in_progress' ? 'out_for_delivery'
+      : d.status === 'completed' ? 'completed'
+      : d.status === 'cancelled' || d.status === 'rejected' ? 'cancelled'
+      : 'processing',
+    // Work paid before the visit waits for the company to confirm the payment.
+    paymentStatus: d.paymentTiming === 'before' && d.paymentStatus !== 'confirmed' ? 'pending_verification' : 'confirmed',
+    deliveryMethod: 'delivery',
+    deliveryAddress: str(d.address),
+    deliveryLatitude: numOrNull(d.latitude),
+    deliveryLongitude: numOrNull(d.longitude),
+    productName: str(d.serviceName),
+    quantity: 1,
+    installationFee: 0,
   };
 }
 
@@ -71,7 +102,7 @@ export function mapNotice(id: string, d: DocumentData): Notice {
   return {
     id,
     type: str(d.type),
-    orderId: str(d.orderId),
+    orderId: str(d.orderId) || str(d.serviceRequestId),
     productName: str(d.productName),
     isRead: d.isRead === true,
     createdAt: asDate(d.createdAt) ?? new Date(),

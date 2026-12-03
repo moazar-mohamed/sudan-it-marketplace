@@ -1,3 +1,4 @@
+import { dayLabel as chatDayLabel, firstUnreadId as chatFirstUnread } from './format';
 import { describe, expect, it } from 'vitest';
 import { csvCell, parseCsv } from './csv';
 import { readImport } from './importProducts';
@@ -180,5 +181,24 @@ describe('CSV import', () => {
     expect(readImport('a,b\n1,2', choices).problem).toContain('الاسم');
     const many = ['الاسم,التصنيف', ...Array.from({ length: 201 }, (_, i) => `p${i},لابتوبات`)].join('\n');
     expect(readImport(many, choices).problem).toContain('200');
+  });
+});
+
+describe('chat day separators and the new-messages marker', () => {
+  const now = new Date(2026, 10, 27, 15, 0);
+  it('names today and yesterday, and dates the rest', () => {
+    expect(chatDayLabel(new Date(2026, 10, 27, 1), now)).toBe('اليوم');
+    expect(chatDayLabel(new Date(2026, 10, 26, 23), now)).toBe('أمس');
+    expect(chatDayLabel(new Date(2026, 10, 20), now)).not.toMatch(/اليوم|أمس/);
+  });
+  it('marks the first customer message after the company last read', () => {
+    const at = (h: number) => new Date(2026, 10, 27, h);
+    const list = [
+      { id: 'a', senderRole: 'customer', createdAt: at(9) },
+      { id: 'b', senderRole: 'company', createdAt: at(11) },
+      { id: 'c', senderRole: 'customer', createdAt: at(12) },
+    ];
+    expect(chatFirstUnread(list, at(10))).toBe('c');
+    expect(chatFirstUnread(list, at(13))).toBeNull();
   });
 });

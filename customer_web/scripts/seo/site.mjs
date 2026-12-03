@@ -7,6 +7,8 @@
 // addresses, locations or payment accounts.
 
 export const SITE_NAME = 'سوق السودان للتقنية';
+/** The home page's title in search results: the name, the SICTM brand and what is sold. */
+export const HOME_TITLE = `${SITE_NAME} SICTM – أجهزة وخدمات تقنية في السودان`;
 const TAGLINE = 'منتجات وشركات وفنيون في مدينتك';
 const MAX_PRODUCTS_PER_PAGE = 120;
 const HOME_PRODUCTS = 24;
@@ -146,10 +148,11 @@ table{width:100%;border-collapse:collapse}th,td{text-align:start;padding:8px 10p
 footer{border-top:1px solid var(--line);padding:20px 0;color:var(--muted);font-size:13px;text-align:center}
 `.replace(/\n/g, '');
 
-function layout({ siteUrl, path, title, description, image, type = 'website', body, ld = [] }) {
+function layout({ siteUrl, path, title, docTitle, description, image, type = 'website', body, ld = [] }) {
   const url = `${siteUrl}${path}`;
+  // [docTitle] is the whole title search results show; otherwise "Page | site name".
   // The brand SICTM sits in the catalog home's title so a search for it finds the site.
-  const pageTitle = title === SITE_NAME ? `${title} | SICTM` : `${title} | ${SITE_NAME}`;
+  const pageTitle = docTitle || (title === SITE_NAME ? HOME_TITLE : `${title} | ${SITE_NAME}`);
   const img = image || `${siteUrl}/og-logo.png`;
   return `<!doctype html>
 <html lang="ar" dir="rtl">
@@ -298,10 +301,14 @@ ${children.length ? `<ul class="chips">${children.map((x) => `<li><a href="${cat
     const trailCats = p.categoryId ? cats.pathOf(p.categoryId) : [];
     const trail = [{ label: 'الرئيسية', to: '/catalog/' }, ...trailCats.map((a) => ({ label: categoryName(a), to: categoryPath(a.id) })), { label: p.name }];
     const same = products.filter((x) => x.id !== p.id && x.categoryId === p.categoryId && p.categoryId !== null).slice(0, 6);
-    const description = p.description || `${p.name}${p.brand ? ` من ${p.brand}` : ''}${p.companyName ? ` لدى ${p.companyName}` : ''} على ${SITE_NAME}.`;
     const offerPrice = p.offer ?? p.price;
+    // People search "سعر <product> في السودان": the title and the summary say the price,
+    // the seller and the country first, then the company's own description.
+    const brandAlready = p.brand && p.name.toLowerCase().includes(p.brand.toLowerCase());
+    const summary = `${p.name}${p.brand && !brandAlready ? ` من ${p.brand}` : ''}${offerPrice !== null ? ` بسعر ${money(offerPrice)} ${p.currency}` : ''}${p.companyName ? ` لدى ${p.companyName}` : ''} في السودان. اطلب مباشرة على SICTM.`;
+    const description = p.description ? `${summary} ${p.description.replace(/\s+/g, ' ')}` : summary;
     add(productPath(p.id), layout({
-      siteUrl: base, path: productPath(p.id), title: p.name, description, image: p.images[0], type: 'product',
+      siteUrl: base, path: productPath(p.id), title: p.name, docTitle: `سعر ${p.name} في السودان | SICTM`, description, image: p.images[0], type: 'product',
       body: `${crumbs(trail)}
 <div class="product${p.images.length ? '' : ' noimg'}">
 ${p.images.length ? `<div class="gallery">${p.images[0] ? `<img src="${esc(p.images[0])}" alt="${esc(p.name)}">` : ''}${p.images.length > 1 ? `<div class="thumbs">${p.images.slice(1).map((u) => `<img src="${esc(u)}" alt="" loading="lazy">`).join('')}</div>` : ''}</div>` : ''}

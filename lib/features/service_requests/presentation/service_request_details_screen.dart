@@ -20,6 +20,7 @@ import '../domain/entities/service_request.dart';
 import 'service_request_actions.dart';
 import 'service_request_labels.dart';
 import 'service_request_providers.dart';
+import 'widgets/service_work_widgets.dart';
 
 /// One service request, as its customer or its company ([asCompany]) sees
 /// it, with the actions that side may take next.
@@ -172,6 +173,10 @@ class _Details extends StatelessWidget {
                     ),
                   ],
                 ),
+                if (asCompany)
+                  CompanyServiceWork(request: request)
+                else
+                  CustomerServiceWork(request: request),
                 if (request.status == ServiceRequestStatus.completed)
                   SubjectReviewCard(
                     subject: ReviewSubject.serviceRequest(request),
@@ -275,7 +280,9 @@ class _CustomerCancel extends ConsumerWidget {
         final ok = await showConfirmationDialog(
           context,
           title: l10n.serviceRequestCancelTitle,
-          body: l10n.serviceRequestCancelBody,
+          body: request.receiptSent
+              ? '${l10n.serviceRequestCancelBody}\n\n${l10n.swCancelRefund}'
+              : l10n.serviceRequestCancelBody,
           confirmLabel: l10n.serviceRequestCancel,
           destructive: true,
         );
@@ -302,11 +309,17 @@ class _CompanyActions extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
-    Widget primary(String label, ServiceRequestStatus next) =>
+    Widget primary(
+      String label,
+      ServiceRequestStatus next, {
+      bool enabled = true,
+    }) =>
         AppButton.primary(
           label: label,
           expand: true,
-          onPressed: () => _changeStatus(context, ref, request, next),
+          onPressed: enabled
+              ? () => _changeStatus(context, ref, request, next)
+              : null,
         );
 
     return switch (request.status) {
@@ -346,6 +359,7 @@ class _CompanyActions extends ConsumerWidget {
       ServiceRequestStatus.accepted => primary(
         l10n.serviceRequestStart,
         ServiceRequestStatus.inProgress,
+        enabled: !request.waitsForPayment,
       ),
       ServiceRequestStatus.inProgress => primary(
         l10n.serviceRequestComplete,

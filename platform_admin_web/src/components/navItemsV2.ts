@@ -71,9 +71,10 @@ export const NAV_V2_SYSTEM: NavV2Section[] = [
     to: '/settings',
     key: 'nav.settings',
     icon: 'settings',
-    match: ['/settings', '/cities', '/terms', '/admins', '/activity', '/trash', '/profile'],
+    match: ['/settings', '/broadcast', '/cities', '/terms', '/admins', '/activity', '/trash', '/profile'],
     children: [
       { to: '/settings', key: 'nav.noticesSettings' },
+      { to: '/broadcast', key: 'nav.broadcast' },
       { to: '/cities', key: 'nav.cities' },
       { to: '/terms', key: 'nav.terms' },
       { to: '/admins', key: 'nav.admins' },

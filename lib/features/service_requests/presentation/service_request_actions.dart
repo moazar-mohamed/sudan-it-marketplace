@@ -12,6 +12,7 @@ import '../../notifications/domain/entities/app_notification.dart';
 import '../../notifications/presentation/notification_events.dart';
 import '../../notifications/presentation/notifications_providers.dart';
 import '../../services/domain/entities/catalog_service.dart';
+import '../../orders/domain/entities/visit_slot.dart';
 import '../domain/entities/service_request.dart';
 import 'service_request_providers.dart';
 
@@ -38,6 +39,7 @@ class ServiceRequestActions {
     required String address,
     required GeoLocation? location,
     required String contactPhone,
+    VisitSlot? preferredVisit,
   }) async {
     final customerId = _ref.read(currentUserIdProvider);
     if (customerId == null) {
@@ -76,6 +78,7 @@ class ServiceRequestActions {
       longitude: location?.longitude,
       cityId: cityId,
       contactPhone: contactPhone,
+      preferredVisit: preferredVisit,
       status: ServiceRequestStatus.pending,
       createdAt: DateTime.now(),
     );
@@ -116,6 +119,15 @@ class ServiceRequestActions {
           serviceName: request.serviceName,
         ),
       );
+      // The technician who was going learns there is nothing to go to.
+      if (status == ServiceRequestStatus.cancelled && request.hasTechnician) {
+        await _notify(
+          NotificationEvents.forServiceTechnician(
+            request,
+            NotificationTypes.jobCancelled,
+          ),
+        );
+      }
       return null;
     } catch (error) {
       return _message(error);

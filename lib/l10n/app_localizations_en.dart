@@ -249,7 +249,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get authAccountDeletedMessage =>
-      'This account was deleted by the platform team and can no longer be used. If you think this is a mistake, please contact support.';
+      'This account was deleted and can no longer be used. If you think this is a mistake, please contact support.';
 
   @override
   String get authCompanyNotLinkedTitle => 'Company not linked';
@@ -888,6 +888,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'You do not have permission to edit this company.';
 
   @override
+  String get companyNameTaken =>
+      'Another company already has this name. Choose a different name.';
+
+  @override
   String get companyUpdateFailed =>
       'Could not update the company profile. Please try again.';
 
@@ -971,6 +975,11 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String companyProductsCount(int count) {
     return 'Products ($count)';
+  }
+
+  @override
+  String companyServicesCount(int count) {
+    return 'Services ($count)';
   }
 
   @override
@@ -2603,6 +2612,246 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get pushOpen => 'Open';
+
+  @override
+  String get chatItemViewProduct => 'View product';
+
+  @override
+  String get chatItemViewService => 'View service';
+
+  @override
+  String get chatItemAvailable => 'In stock';
+
+  @override
+  String get chatItemUnavailable => 'Out of stock';
+
+  @override
+  String get chatToday => 'Today';
+
+  @override
+  String get chatYesterday => 'Yesterday';
+
+  @override
+  String get chatNewMessages => 'New messages';
+
+  @override
+  String get chatActionReply => 'Reply';
+
+  @override
+  String get chatActionCopy => 'Copy';
+
+  @override
+  String get chatActionEdit => 'Edit';
+
+  @override
+  String get chatActionDelete => 'Delete';
+
+  @override
+  String get chatCopied => 'Copied';
+
+  @override
+  String get chatDeleteConfirm => 'Delete this message for both of you?';
+
+  @override
+  String get chatDraftCancel => 'Cancel';
+
+  @override
+  String get chatDraftEditing => 'Edit message';
+
+  @override
+  String get chatDraftReplying => 'Replying to a message';
+
+  @override
+  String get chatMessageDeleted => 'This message was deleted';
+
+  @override
+  String get chatMessageEdited => 'edited';
+
+  @override
+  String get chatEditWindowOver => 'The 15-minute edit window has passed.';
+
+  @override
+  String get chatPictureSend => 'Send a picture';
+
+  @override
+  String get chatPictureGallery => 'From the gallery';
+
+  @override
+  String get chatPictureCamera => 'Take a photo';
+
+  @override
+  String get chatPictureFailed =>
+      'Could not prepare the picture. Choose another one.';
+
+  @override
+  String get chatPictureCaptionHint => 'Add a caption (optional), then send';
+
+  @override
+  String get chatActionReport => 'Report';
+
+  @override
+  String get chatReportTitle => 'Report a message';
+
+  @override
+  String get chatReportAbuse => 'Abuse';
+
+  @override
+  String get chatReportFraud => 'Fraud';
+
+  @override
+  String get chatReportSpam => 'Spam';
+
+  @override
+  String get chatReportNoteHint => 'Note (optional)';
+
+  @override
+  String get chatReportSend => 'Send report';
+
+  @override
+  String get chatReportSent => 'Report sent. Follow it in My reports.';
+
+  @override
+  String get chatReportDefaultDetails => 'Report of a message';
+
+  @override
+  String chatReportSubject(String name) {
+    return 'Report of a chat message with $name';
+  }
+
+  @override
+  String reportReasonChat(String reason) {
+    return 'Chat message: $reason';
+  }
+
+  @override
+  String get productConditionTitle => 'Condition and warranty';
+
+  @override
+  String get productConditionNew => 'New';
+
+  @override
+  String get productConditionUsed => 'Used';
+
+  @override
+  String get productConditionRefurbished => 'Refurbished';
+
+  @override
+  String get productWarrantyMonthsLabel => 'Warranty (months)';
+
+  @override
+  String get productWarrantyHint =>
+      'Leave it empty for no warranty. 12 = one year.';
+
+  @override
+  String get productWarrantyInvalid => 'Write a whole number from 0 to 120.';
+
+  @override
+  String productWarrantyYears(int years) {
+    String _temp0 = intl.Intl.pluralLogic(
+      years,
+      locale: localeName,
+      other: '$years-year warranty',
+      one: '1-year warranty',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String productWarrantyMonthsCount(int months) {
+    String _temp0 = intl.Intl.pluralLogic(
+      months,
+      locale: localeName,
+      other: '$months-month warranty',
+      one: '1-month warranty',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get orderCancelledAtCustomerRequest =>
+      'Cancelled at your request, after the company agreed.';
+
+  @override
+  String get orderCancelRequestSection => 'Cancel the order';
+
+  @override
+  String get orderCancelRequestTitle => 'Ask to cancel the order';
+
+  @override
+  String get orderCancelRequestHint => 'Why do you want to cancel?';
+
+  @override
+  String get orderCancelRequestSend => 'Send the cancel request';
+
+  @override
+  String get orderCancelRequestSent =>
+      'Your cancel request was sent to the company.';
+
+  @override
+  String get orderCancelRequestButton => 'Ask to cancel the order';
+
+  @override
+  String get orderCancelRequestExplain =>
+      'You paid for this order, so the company cancels it once it agrees and gives the money back.';
+
+  @override
+  String get orderCancelRequestPending =>
+      'You asked to cancel this order: waiting for the company.';
+
+  @override
+  String get orderCancelRequestDeclined =>
+      'The company declined the cancel request.';
+
+  @override
+  String get orderCancelRequestFromCustomer =>
+      'Cancel request from the customer';
+
+  @override
+  String get orderCancelRequestAccept => 'Accept and cancel the order';
+
+  @override
+  String get orderCancelRequestAcceptBody =>
+      'The order is cancelled, the quantity goes back to stock, and you return the money outside the app.';
+
+  @override
+  String get orderCancelRequestAccepted =>
+      'Cancelled at the customer\'s request. Return the money outside the app.';
+
+  @override
+  String get orderCancelRequestDecline => 'Decline';
+
+  @override
+  String get orderCancelRequestDeclineHint =>
+      'Why decline? (the customer sees it)';
+
+  @override
+  String get orderCancelRequestDeclineSent =>
+      'The decline was sent to the customer.';
+
+  @override
+  String orderCancelRequestReason(String text) {
+    return 'Reason: $text';
+  }
+
+  @override
+  String orderCancelRequestReply(String text) {
+    return 'The company\'s reply: $text';
+  }
+
+  @override
+  String orderCancelRequestChat(String text) {
+    return 'Request to cancel the order: $text';
+  }
+
+  @override
+  String orderCancelRequestDeclinedChat(String text) {
+    return 'We did not accept the cancel request: $text';
+  }
+
+  @override
+  String orderCancelRequestAcceptedChat(String text) {
+    return 'We accepted the request to cancel order #$text. We will contact you to return the money you transferred.';
+  }
 
   @override
   String chatInquirySubject(String subject) {
@@ -4743,6 +4992,9 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get siteSimilarProducts => 'Similar products';
+
+  @override
   String siteCompanyReplyFrom(String name) {
     return 'Company reply · $name';
   }
@@ -4884,5 +5136,627 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String jumpToLatestNew(int count) {
     return '$count new messages, go to the latest';
+  }
+
+  @override
+  String get pushKindAnnouncements => 'Platform announcements';
+
+  @override
+  String get pushKindAnnouncementsHint =>
+      'Offers and news from the platform team';
+
+  @override
+  String get siteHowTitle => 'How it works';
+
+  @override
+  String get siteHowIntro =>
+      'Sudan ICT Marketplace brings tech companies together in one place: you choose, order from the company directly and pay it by bank transfer.';
+
+  @override
+  String get siteHowForCustomers => 'For customers';
+
+  @override
+  String get siteHowForCompanies => 'For companies';
+
+  @override
+  String get siteHowOrderTitle => 'Order in four steps';
+
+  @override
+  String get siteHowSellTitle =>
+      'Sell your products and services on the platform';
+
+  @override
+  String get siteHowQuestions => 'Common questions';
+
+  @override
+  String get siteHowShop => 'Start shopping';
+
+  @override
+  String get siteHowCompanyPanel => 'Have an account? Company panel';
+
+  @override
+  String get siteHowChooseTitle => 'Choose what you need';
+
+  @override
+  String get siteHowChooseText =>
+      'Browse the tech companies\' products and services, and compare prices and warranty.';
+
+  @override
+  String get siteHowPayTitle => 'Order and pay by transfer';
+
+  @override
+  String get siteHowPayText =>
+      'Transfer the amount to the company\'s bank account and upload a photo of the receipt with the order.';
+
+  @override
+  String get siteHowConfirmTitle => 'The company confirms and prepares';
+
+  @override
+  String get siteHowConfirmText =>
+      'The company checks the receipt and prepares your order; you follow up with it in the chat.';
+
+  @override
+  String get siteHowReceiveTitle => 'Get your order';
+
+  @override
+  String get siteHowReceiveText =>
+      'Collect it from the company or have it delivered, with installation if you asked for it.';
+
+  @override
+  String get siteHowJoinTitle => 'Register your company';
+
+  @override
+  String get siteHowJoinText =>
+      'Send a join request on sictm.net; the platform team reviews it and contacts you.';
+
+  @override
+  String get siteHowStoreTitle => 'Set up your store';
+
+  @override
+  String get siteHowStoreText =>
+      'Sign in to the company panel and add your products, services, prices and bank account.';
+
+  @override
+  String get siteHowOrdersTitle => 'Receive orders';
+
+  @override
+  String get siteHowOrdersText =>
+      'Each order reaches you with its transfer receipt and an instant notification. Check the receipt and confirm the payment.';
+
+  @override
+  String get siteHowDeliverTitle => 'Prepare and deliver';
+
+  @override
+  String get siteHowDeliverText =>
+      'Update the order until it is delivered, and send a technician for installation if the customer asked for it.';
+
+  @override
+  String get siteHowQPayTitle => 'Payment and receipt';
+
+  @override
+  String get siteHowQPayText =>
+      'You pay by bank transfer straight to the company\'s account, then upload a photo of the receipt. The payment stays \"awaiting confirmation\" until the company checks it.';
+
+  @override
+  String get siteHowQServicesTitle => 'Services and technicians';
+
+  @override
+  String get siteHowQServicesText =>
+      'Request a service such as installation or maintenance from its page. The company then agrees the price and visit time with you and sends a technician. You pay with a transfer receipt, before the visit or after the work, as agreed.';
+
+  @override
+  String get siteHowQCancelTitle => 'Cancelling an order';
+
+  @override
+  String get siteHowQCancelText =>
+      'Before the order goes out for delivery you can ask to cancel it, saying why, and the company decides. If it accepts, it returns your money.';
+
+  @override
+  String get siteHowQWarrantyTitle => 'Warranty and condition';
+
+  @override
+  String get siteHowQWarrantyText =>
+      'A product\'s condition (new, used or refurbished) and its warranty are shown on its page before you order.';
+
+  @override
+  String get siteHowQProblemTitle => 'If something goes wrong';
+
+  @override
+  String get siteHowQProblemText =>
+      'Message the company in the chat, or send a report to the platform team and follow its answer.';
+
+  @override
+  String get siteHowQProblemLink => 'Report a problem';
+
+  @override
+  String get visitMorning => 'Morning';
+
+  @override
+  String get visitAfternoon => 'Afternoon';
+
+  @override
+  String get visitEvening => 'Evening';
+
+  @override
+  String visitLabel(Object day, Object period) {
+    return '$day, $period';
+  }
+
+  @override
+  String get visitTitle => 'Technician\'s visit';
+
+  @override
+  String get visitPickDay => 'Choose the visit day';
+
+  @override
+  String get visitConfirm => 'Confirm';
+
+  @override
+  String get visitSuggestTitle => 'A good time for the technician';
+
+  @override
+  String get visitSuggestButton => 'Suggest a time that suits you';
+
+  @override
+  String get visitChangeSuggestion => 'Change the suggested time';
+
+  @override
+  String get visitSuggestSent => 'Your suggested time was sent to the company.';
+
+  @override
+  String visitSuggestedWaiting(Object time) {
+    return 'You suggested: $time. Waiting for the company to fix the time.';
+  }
+
+  @override
+  String get visitNone =>
+      'No time yet. The company fixes it and lets you know; you can suggest a time that suits you.';
+
+  @override
+  String get visitCheckoutTitle =>
+      'A good time for the technician to visit (optional)';
+
+  @override
+  String get visitCheckoutNote =>
+      'The company fixes the final time and lets you know.';
+
+  @override
+  String get visitNotFixed => 'Not fixed yet';
+
+  @override
+  String visitCustomerSuggested(Object time) {
+    return 'The customer suggested: $time';
+  }
+
+  @override
+  String get visitFix => 'Fix the time';
+
+  @override
+  String get visitMove => 'Change the time';
+
+  @override
+  String get visitFixedDone =>
+      'The time is fixed; the customer and the technician were told.';
+
+  @override
+  String visitFixedCustomerChat(Object time) {
+    return 'The technician\'s visit to install your order: $time.';
+  }
+
+  @override
+  String visitMovedCustomerChat(Object time) {
+    return 'The technician\'s visit moved to: $time.';
+  }
+
+  @override
+  String visitFixedTechnicianChat(Object time) {
+    return 'Visit time: $time.';
+  }
+
+  @override
+  String visitMovedTechnicianChat(Object time) {
+    return 'The visit moved to: $time.';
+  }
+
+  @override
+  String get techSortVisit => 'Soonest visit';
+
+  @override
+  String techVisitOn(Object time) {
+    return 'Visit: $time';
+  }
+
+  @override
+  String get techVisitNotFixed => 'Not fixed by the company yet';
+
+  @override
+  String get siteGuideSearchTitle => 'Search for anything';
+
+  @override
+  String get siteGuideSearchText =>
+      'Type a product, a brand or a company name.';
+
+  @override
+  String get siteGuideProductsTitle => 'All products';
+
+  @override
+  String get siteGuideProductsText =>
+      'Compare prices, order straight from the company and pay by bank transfer.';
+
+  @override
+  String get siteGuideServicesTitle => 'Need a service?';
+
+  @override
+  String get siteGuideServicesText =>
+      'Pick the service and send your request to a company that offers it.';
+
+  @override
+  String get siteGuideCompaniesTitle => 'Meet the companies';
+
+  @override
+  String get siteGuideCompaniesText =>
+      'See their ratings, their products and the cities they serve.';
+
+  @override
+  String get siteGuideAccountTitle => 'Browse without an account';
+
+  @override
+  String get siteGuideAccountText =>
+      'You only need one to buy, request a service or message a company.';
+
+  @override
+  String get siteGuideSkip => 'Skip all';
+
+  @override
+  String get siteGuideBack => 'Back';
+
+  @override
+  String get siteGuideNext => 'Next';
+
+  @override
+  String get siteGuideShow => 'Show the guide';
+
+  @override
+  String siteGuideCount(int step, int total) {
+    return '$step of $total';
+  }
+
+  @override
+  String get pushGroupOrders => 'Your orders';
+
+  @override
+  String get pushGroupMessages => 'Messages and replies';
+
+  @override
+  String get pushGroupNews => 'News and offers';
+
+  @override
+  String pushGroupCount(int on, int total) {
+    return '$on of $total on';
+  }
+
+  @override
+  String get deleteAccountTitle => 'Delete account';
+
+  @override
+  String get deleteAccountMine => 'Delete my account';
+
+  @override
+  String get deleteAccountNow => 'Deleted at once';
+
+  @override
+  String get deleteAccountNow1 => 'Your account, email and profile';
+
+  @override
+  String get deleteAccountNow2 => 'Favorites and notifications';
+
+  @override
+  String get deleteAccountNow3 =>
+      'Your name on your reviews (the review stays, with no name)';
+
+  @override
+  String get deleteAccountLater => 'Deleted after 90 days';
+
+  @override
+  String get deleteAccountLater1 =>
+      'Your name, phone and address on past orders';
+
+  @override
+  String get deleteAccountLater2 => 'Receipt pictures';
+
+  @override
+  String get deleteAccountLater3 =>
+      'Conversations, reports and the usage record';
+
+  @override
+  String get deleteAccountWhy =>
+      'We keep them this long to follow up on warranty and prevent fraud.';
+
+  @override
+  String get deleteAccountStays => 'Stays in the company\'s records';
+
+  @override
+  String get deleteAccountStays1 =>
+      'The order number, product, price and date, without your name.';
+
+  @override
+  String get deleteAccountConfirm => 'Confirm';
+
+  @override
+  String get deleteAccountForever =>
+      'This cannot be undone. If you make a new account, your past orders do not come back.';
+
+  @override
+  String get deleteAccountSure =>
+      'I understand my account will be deleted for good';
+
+  @override
+  String get deleteAccountDo => 'Delete my account for good';
+
+  @override
+  String get deleteAccountDoGoogle => 'Confirm with Google and delete';
+
+  @override
+  String get deleteAccountDone =>
+      'Your account was deleted. You can keep browsing as a visitor.';
+
+  @override
+  String get deleteAccountOpenWork =>
+      'You have an order that is not finished. Finish or cancel it first, then delete your account.';
+
+  @override
+  String get deleteAccountWrongPassword => 'The password is not correct.';
+
+  @override
+  String get deleteAccountWrongGoogle =>
+      'Choose the same Google account you signed in with.';
+
+  @override
+  String get deleteAccountFailed =>
+      'The account was not deleted. Check your connection and try again.';
+
+  @override
+  String get privacyPolicy => 'Privacy policy';
+
+  @override
+  String get chatOptions => 'Conversation options';
+
+  @override
+  String get chatBlock => 'Block';
+
+  @override
+  String get chatUnblock => 'Unblock';
+
+  @override
+  String chatBlockConfirm(String name) {
+    return 'Block $name?';
+  }
+
+  @override
+  String get chatBlockExplain =>
+      'Neither of you will be able to message the other. Earlier messages stay visible, and you can unblock at any time.';
+
+  @override
+  String get chatBlockExplainCompany =>
+      'Neither of you will be able to message the other, except in the conversation of an order that is not over yet. Earlier messages stay visible, and you can unblock at any time.';
+
+  @override
+  String get chatBlockOrderGoesOn =>
+      'Your order continues, and you may be contacted by phone.';
+
+  @override
+  String get chatBlocked => 'Blocked.';
+
+  @override
+  String get chatUnblocked => 'Unblocked.';
+
+  @override
+  String get chatBlockFailed => 'Could not save the change. Please try again.';
+
+  @override
+  String get chatBlockedByYou => 'You blocked this person.';
+
+  @override
+  String get chatCannotSend => 'Messages cannot be sent in this conversation.';
+
+  @override
+  String get swCancelRefund =>
+      'You sent a payment receipt. Contact the company to get your money back.';
+
+  @override
+  String get swAgreement => 'Agreement with the company';
+
+  @override
+  String get swAgreementCompany => 'Agreement with the customer';
+
+  @override
+  String get swAgreedPrice => 'Agreed price';
+
+  @override
+  String get swPaymentTime => 'When it is paid';
+
+  @override
+  String get swBefore => 'Before the visit';
+
+  @override
+  String get swAfter => 'After the work is done';
+
+  @override
+  String get swAgreementHint =>
+      'If this does not suit you, message the company or cancel the request before the work starts.';
+
+  @override
+  String get swSuggestedTime => 'The time you suggested';
+
+  @override
+  String get swPayment => 'Payment';
+
+  @override
+  String get swPayCompany => 'Pay the company';
+
+  @override
+  String get swPayHint =>
+      'Transfer the amount to one of the company’s accounts, then upload a picture of the receipt.';
+
+  @override
+  String get swRefused =>
+      'The company could not confirm your receipt. Check the transfer and send a new one.';
+
+  @override
+  String get swConfirmed => 'The company confirmed your payment.';
+
+  @override
+  String get swSubmitted =>
+      'Your receipt arrived and the company is checking it.';
+
+  @override
+  String get swPayLater => 'You pay here after the work is done.';
+
+  @override
+  String get swReceiptFailed =>
+      'The receipt could not be sent. Please try again.';
+
+  @override
+  String swReceiptChat(String name) {
+    return 'I sent the payment receipt for “$name”.';
+  }
+
+  @override
+  String get swSave => 'Save the agreement';
+
+  @override
+  String get swSaved => 'Agreement saved. The customer was told.';
+
+  @override
+  String get swSavedNotTold =>
+      'Agreement saved, but the message did not reach the customer. Tell them in the chat.';
+
+  @override
+  String get swSaveFailed =>
+      'The agreement could not be saved. The request may have changed.';
+
+  @override
+  String get swPriceInvalid => 'Enter the agreed price.';
+
+  @override
+  String get swPickTechnician => 'Choose the technician';
+
+  @override
+  String get swTechnician => 'Technician';
+
+  @override
+  String get swLocked =>
+      'The customer sent the receipt, so the price and payment time cannot change.';
+
+  @override
+  String swChatIntro(String name) {
+    return 'Details of your request “$name”:';
+  }
+
+  @override
+  String swChatBefore(String price) {
+    return 'Price: $price, paid before the visit.';
+  }
+
+  @override
+  String swChatAfter(String price) {
+    return 'Price: $price, paid after the work is done.';
+  }
+
+  @override
+  String swChatVisit(String time) {
+    return 'Visit time: $time.';
+  }
+
+  @override
+  String swChatTechnician(String name) {
+    return 'Technician: $name.';
+  }
+
+  @override
+  String get swCompanyWaitBefore =>
+      'Waiting for the customer’s receipt. Work starts only after the payment is confirmed.';
+
+  @override
+  String get swCompanyWaitAfter => 'The customer pays after the work is done.';
+
+  @override
+  String get swCompanyRefused =>
+      'You refused the receipt. Waiting for a new one from the customer.';
+
+  @override
+  String get swConfirmPay => 'Confirm payment';
+
+  @override
+  String get swRefuse => 'Refuse the receipt';
+
+  @override
+  String get swPayConfirmedDone => 'Payment confirmed.';
+
+  @override
+  String get swPayRefusedDone =>
+      'Receipt refused. The customer can send another.';
+
+  @override
+  String get swPayAnswerFailed => 'The payment could not be updated.';
+
+  @override
+  String swChatConfirmed(String name) {
+    return 'The payment for “$name” is confirmed. Thank you.';
+  }
+
+  @override
+  String swChatRefused(String name) {
+    return 'We could not confirm the receipt for “$name”. Check the transfer and send a new one from the request page.';
+  }
+
+  @override
+  String get swTagConfirmed => 'Payment confirmed';
+
+  @override
+  String get swTagWaiting => 'Waiting for confirmation';
+
+  @override
+  String get swTechSection => 'Service requests';
+
+  @override
+  String get swTechTitle => 'Service request';
+
+  @override
+  String get swTechStart => 'I started the work';
+
+  @override
+  String get swTechDone => 'I finished the work';
+
+  @override
+  String get swTechDoneAsk => 'Did you finish the work? This cannot be undone.';
+
+  @override
+  String get swTechWait =>
+      'Waiting for the customer’s payment. You can start once it is confirmed.';
+
+  @override
+  String get swTechPayAfter =>
+      'The customer pays the company after the work is done.';
+
+  @override
+  String get notifServiceAssignedTitle => 'New service request for you';
+
+  @override
+  String notifServiceAssignedBody(String product) {
+    return 'The company assigned you “$product”.';
+  }
+
+  @override
+  String get notifServiceDoneTitle => 'Service completed';
+
+  @override
+  String notifServiceDoneBody(String product) {
+    return 'The technician finished “$product”.';
+  }
+
+  @override
+  String notifServiceJobCancelledBody(String product) {
+    return 'The service request “$product” was cancelled.';
   }
 }

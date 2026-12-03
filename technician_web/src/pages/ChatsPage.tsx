@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { shortWhen } from '../data/format';
-import { chatUnread, isOpenJob, shortId } from '../data/jobs';
+import { chatUnread, isOpenJob, shortId, techChatId } from '../data/jobs';
 import { searchRanked } from '../data/searchRanking';
 import { useTechData } from '../data/TechData';
 import type { ChatKind, Job, JobChat } from '../data/types';
@@ -25,9 +25,9 @@ export default function ChatsPage() {
     for (const job of jobs) {
       const chat = chats[job.id] ?? null;
       if (chat?.lastMessageAt) withChat.push({ job, chat, kind: 'company' });
-      else if (isOpenJob(job)) quiet.push({ job, chat: null, kind: 'company' });
+      else if (isOpenJob(job) && job.kind === 'order') quiet.push({ job, chat: null, kind: 'company' });
       // A customer conversation shows once something was said in it.
-      const withCustomer = customerChats[job.id] ?? null;
+      const withCustomer = customerChats[techChatId(job)] ?? null;
       if (withCustomer?.lastMessageAt) withChat.push({ job, chat: withCustomer, kind: 'customer' });
     }
     withChat.sort((a, b) => b.chat!.lastMessageAt!.getTime() - a.chat!.lastMessageAt!.getTime());

@@ -6,6 +6,13 @@ import '../../domain/entities/payment_account.dart';
 import '../models/company_model.dart';
 import 'companies_remote_data_source.dart';
 
+/// As companyNameKey in firestore.rules: small letters, single spaces.
+String companyNameKey(String name) {
+  final spaced = name.replaceAll(RegExp(r'[ \t\n\r\f\v]+'), ' ');
+  final trimmed = spaced.replaceAll(RegExp(r'^ | $'), '');
+  return 'n_${trimmed.toLowerCase().replaceAll('/', '-')}';
+}
+
 class FirestoreCompaniesRemoteDataSource implements CompaniesRemoteDataSource {
   FirestoreCompaniesRemoteDataSource({FirebaseFirestore? firestore})
       : _firestore = firestore ?? FirebaseFirestore.instance;
@@ -33,15 +40,53 @@ class FirestoreCompaniesRemoteDataSource implements CompaniesRemoteDataSource {
         );
   }
 
+  CollectionReference<Map<String, dynamic>> get _names =>
+      _firestore.collection('company_names');
+
+  /// Whether another company has [name] now. (The rules decide; this says why
+  /// beforehand.)
+  Future<bool> _isNameTaken(String name, String ownId) async {
+    final key = companyNameKey(name);
+    final holder = (await _names.doc(key).get()).data()?['companyId'];
+    if (holder is! String || holder == ownId) return false;
+    try {
+      final company = await _companies.doc(holder).get();
+      if (!company.exists) return false; // the one who had it is gone
+      final current = company.data()?['name'];
+      return current is! String || companyNameKey(current) == key;
+    } on FirebaseException catch (error) {
+      // Not active, so not readable here, but still there.
+      if (error.code == 'permission-denied') return true;
+      rethrow;
+    }
+  }
+
   /// The public profile, and the email in company_private with it (one
   /// batch). An empty email is never written: the email is the admin's login.
   @override
   Future<void> updateCompanyProfile(Company company) {
-    return _guardWrite(() {
+    return _guardWrite(() async {
       final email = (company.email ?? '').trim();
+      final fields = CompanyModel.toEditableFields(company);
+      final name = fields['name'];
+      final stored = await _companies.doc(company.id).get();
+      // A new name is saved first, on its own, taken in the same write (no two
+      // companies share one); then the rest.
+      if (name is String && stored.data()?['name'] != name) {
+        if (await _isNameTaken(name, company.id)) {
+          throw const AppException(AppErrorCode.companyNameTaken);
+        }
+        final rename = _firestore.batch()
+          ..set(_names.doc(companyNameKey(name)), {'companyId': company.id})
+          ..update(_companies.doc(company.id), {
+            'name': name,
+            'updatedAt': FieldValue.serverTimestamp(),
+          });
+        await rename.commit();
+      }
       final batch = _firestore.batch()
         ..update(_companies.doc(company.id), {
-          ...CompanyModel.toEditableFields(company),
+          ...fields,
           'updatedAt': FieldValue.serverTimestamp(),
         });
       if (email.isNotEmpty) {

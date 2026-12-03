@@ -2,8 +2,8 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { collection, doc, limit, onSnapshot, query, where, type FirestoreError } from 'firebase/firestore';
 import { db } from '../firebase';
 import { useProfile } from '../auth/AuthProvider';
-import { chatUnread } from './jobs';
-import { mapChat, mapCompany, mapJob, mapNotice, mapTechnician } from './mappers';
+import { chatUnread, techChatId } from './jobs';
+import { mapChat, mapCompany, mapJob, mapNotice, mapServiceJob, mapTechnician } from './mappers';
 import type { Company, GeoPoint, Job, JobChat, Notice, TechnicianRecord } from './types';
 
 export type LocationState = { status: 'unknown' } | { status: 'off' } | { status: 'on'; point: GeoPoint };
@@ -45,7 +45,12 @@ export function TechDataProvider({ children }: { children: ReactNode }) {
   const profile = useProfile();
   const [byUid, setByUid] = useState<TechnicianRecord | null | undefined>(undefined);
   const [byEmail, setByEmail] = useState<TechnicianRecord | null | undefined>(undefined);
-  const [jobs, setJobs] = useState<Job[]>([]);
+  const [orderJobs, setJobs] = useState<Job[]>([]);
+  const [serviceJobs, setServiceJobs] = useState<Job[]>([]);
+  const jobs = useMemo(
+    () => [...orderJobs, ...serviceJobs].sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime()),
+    [orderJobs, serviceJobs],
+  );
   const [jobsReady, setJobsReady] = useState(false);
   const [jobsError, setJobsError] = useState(false);
   const [notices, setNotices] = useState<Notice[]>([]);
@@ -89,7 +94,6 @@ export function TechDataProvider({ children }: { children: ReactNode }) {
       { includeMetadataChanges: true },
       (snap) => {
         const list = snap.docs.map((d) => mapJob(d.id, d.data(), d.metadata.hasPendingWrites));
-        list.sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
         setJobs(list);
         setJobsReady(true);
         setJobsError(false);
@@ -99,6 +103,16 @@ export function TechDataProvider({ children }: { children: ReactNode }) {
         setJobsReady(true);
         setJobsError(true);
       },
+    );
+  }, [techId]);
+
+  useEffect(() => {
+    if (!techId) return;
+    return onSnapshot(
+      query(collection(db, 'service_requests'), where('technicianId', '==', techId)),
+      { includeMetadataChanges: true },
+      (snap) => setServiceJobs(snap.docs.map((d) => mapServiceJob(d.id, d.data(), d.metadata.hasPendingWrites))),
+      () => setServiceJobs([]),
     );
   }, [techId]);
 
@@ -125,11 +139,11 @@ export function TechDataProvider({ children }: { children: ReactNode }) {
   }, [profile.companyId]);
 
   // One conversation per job and side, read by its id (the rules allow get, not list). Before its first message it does not exist.
-  const chatIds = useMemo(() => jobs.slice(0, 80).map((j) => j.id).join(','), [jobs]);
+  const chatIds = useMemo(() => jobs.filter((j) => j.kind === 'order').slice(0, 80).map((j) => j.id).join(','), [jobs]);
   useChatDocs('jobChats', chatIds, setChats);
   // With the customer: only while the job is open, or once something was said (each listener is a read).
   const customerChatIds = useMemo(
-    () => jobs.slice(0, 80).filter((j) => j.orderStatus !== 'completed' && j.orderStatus !== 'cancelled').map((j) => j.id).join(','),
+    () => jobs.slice(0, 80).filter((j) => j.orderStatus !== 'completed' && j.orderStatus !== 'cancelled').map(techChatId).join(','),
     [jobs],
   );
   useChatDocs('customerTechChats', customerChatIds, setCustomerChats);

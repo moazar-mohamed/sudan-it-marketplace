@@ -1,4 +1,5 @@
 import '../entities/order_entity.dart';
+import '../entities/visit_slot.dart';
 import '../entities/order_receipt.dart';
 
 abstract interface class OrdersRepository {
@@ -70,6 +71,21 @@ abstract interface class OrdersRepository {
   /// waiting or confirmed; the stock it took goes back to its product in the
   /// same transaction, at most once. Expired and out of stock are only for an
   /// order whose payment is still waiting.
+  /// The customer suggests (or changes) the visit time of their installation
+  /// order; the company fixes (or moves) the real one.
+  Future<void> suggestVisit({required String orderId, required VisitSlot slot});
+
+  Future<void> setVisit({required String orderId, required VisitSlot slot});
+
+  /// The customer asks the company to cancel [orderId], saying why.
+  Future<void> requestCancel({required String orderId, required String note});
+
+  /// The company declines the customer's waiting request, saying why.
+  Future<void> declineCancelRequest({
+    required String orderId,
+    required String reply,
+  });
+
   Future<void> cancelOrder({
     required String orderId,
     required OrderCancelReason reason,

@@ -156,7 +156,7 @@ describe("the company's dollar rate", () => {
   it('a company with a rate still edits its profile as before', async () => {
     await assertSucceeds(
       updateDoc(doc(as('ca1'), 'companies', 'c1'), {
-        name: 'Renamed',
+        name: 'Company 1',
         logoUrl: '',
         description: '',
         city: '',
@@ -261,8 +261,8 @@ describe('a dollar product is ordered in pounds', () => {
     productSubtotal: 750000,
     installationSelected: false,
     installationFee: 0,
-    deliveryFee: 15000,
-    totalAmount: 765000,
+    deliveryFee: 0,
+    totalAmount: 750000,
     deliveryAddress: 'Street',
     contactPhone: '+249911111111',
     deliveryMethod: 'delivery',
@@ -282,7 +282,7 @@ describe('a dollar product is ordered in pounds', () => {
 
   it('an order at the dollar figure is refused', async () => {
     await assertFails(
-      placeOrder(as('cust1'), 'cust1', { ...order, unitPrice: 250, productSubtotal: 250, totalAmount: 15250 }),
+      placeOrder(as('cust1'), 'cust1', { ...order, unitPrice: 250, productSubtotal: 250, totalAmount: 250 }),
     );
   });
 

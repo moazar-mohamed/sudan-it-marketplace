@@ -14,6 +14,7 @@ const ActivityPage = page(() => import('./pages/ActivityPage'), 'ActivityPage');
 const AnalyticsPage = page(() => import('./pages/AnalyticsPage'), 'AnalyticsPage');
 const CitiesPage = page(() => import('./pages/CitiesPage'), 'CitiesPage');
 const TermsPage = page(() => import('./pages/TermsPage'), 'TermsPage');
+const BroadcastPage = page(() => import('./pages/BroadcastPage'), 'BroadcastPage');
 const CategoriesPage = page(() => import('./pages/CategoriesPage'), 'CategoriesPage');
 const ServicesPage = page(() => import('./pages/ServicesPage'), 'ServicesPage');
 const ServiceRequestDetailsPage = page(() => import('./pages/ServiceRequestDetailsPage'), 'ServiceRequestDetailsPage');
@@ -77,6 +78,7 @@ export function App() {
         <Route path="reviews" element={<ReviewsPage />} />
         <Route path="cities" element={<CitiesPage />} />
         <Route path="terms" element={<TermsPage />} />
+        <Route path="broadcast" element={<BroadcastPage />} />
         <Route path="analytics" element={<AnalyticsPage />} />
         <Route path="activity" element={<ActivityPage />} />
         <Route path="admins" element={<AdminsPage />} />

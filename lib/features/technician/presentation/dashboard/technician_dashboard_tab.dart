@@ -14,6 +14,7 @@ import '../technician_format.dart';
 import '../technician_job_helpers.dart';
 import '../widgets/technician_widgets.dart';
 import '../jobs/technician_job_details_screen.dart';
+import '../jobs/technician_service_screen.dart';
 import '../../../../core/localization/l10n_extension.dart';
 
 class TechnicianDashboardTab extends ConsumerWidget {
@@ -73,6 +74,10 @@ class TechnicianDashboardTab extends ConsumerWidget {
               openCount: open,
             ),
             const SizedBox(height: AppSpacing.s16),
+            TechnicianServicesSection(
+              technicianId: technicianId,
+              openOnly: true,
+            ),
             if (next != null) ...[
               _NextJobCard(
                 job: next,

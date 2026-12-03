@@ -885,3 +885,149 @@
   background: var(--color-action-pressed);
   border-color: var(--color-action-pressed);
 }
+
+/* ---------- Sign-in card: the same as the company panel's, sictm.net's and the technician portal's ----------
+   Logo + title + short line in one row, compact white fields, green main button. */
+
+:root[data-ui='v2'] .login__card {
+  gap: 16px;
+  max-width: 420px;
+  padding: 28px;
+  border: 1px solid var(--color-border-default);
+  border-radius: 18px;
+  box-shadow: var(--elevation-1);
+}
+
+:root[data-ui='v2'] .login__head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+:root[data-ui='v2'] .login__head h1 {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 800;
+  line-height: 1.4;
+}
+
+:root[data-ui='v2'] .login__head p {
+  margin: 0;
+  font-size: 12.5px;
+}
+
+:root[data-ui='v2'] .login__logo {
+  flex: none;
+  width: 48px;
+  height: 48px;
+  padding: 3px;
+  border: 1px solid var(--color-border-default);
+  border-radius: 11px;
+  background: #fff;
+  overflow: hidden;
+}
+
+:root[data-ui='v2'] .login__logo img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+:root[data-ui='v2'] .login__card .field,
+:root[data-ui='v2'] .login__card .field:first-of-type,
+:root[data-ui='v2'] .login__card .alert,
+:root[data-ui='v2'] .login__action {
+  margin: 0;
+}
+
+:root[data-ui='v2'] .login__card .field > span {
+  font-size: 13px;
+  font-weight: 700;
+}
+
+:root[data-ui='v2'] .login__card .field input {
+  height: 42px;
+  border-radius: 10px;
+}
+
+:root[data-ui='v2'] .login__card .btn--primary {
+  min-height: 50px;
+  border-color: var(--color-action);
+  border-radius: 14px;
+  background: var(--color-action);
+  font-weight: 800;
+}
+
+:root[data-ui='v2'] .login__card .btn--primary:hover:not(:disabled) {
+  border-color: var(--color-action-pressed);
+  background: var(--color-action-pressed);
+}
+
+:root[data-ui='v2'] .login__link {
+  align-self: flex-start;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-text-secondary);
+  font-size: 12.5px;
+  cursor: pointer;
+}
+
+:root[data-ui='v2'] .login__link:hover:not(:disabled) {
+  color: var(--color-text-brand);
+}
+
+/* ---------- Broadcast notification ---------- */
+
+:root[data-ui='v2'] .push-preview {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 4px 12px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: var(--color-bg-surface);
+  box-shadow: var(--elevation-1);
+  font-size: 13px;
+}
+
+:root[data-ui='v2'] .push-preview__app {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--color-text-secondary);
+  font-size: 11.5px;
+}
+
+:root[data-ui='v2'] .push-preview__app img {
+  border-radius: 4px;
+}
+
+:root[data-ui='v2'] .broadcast-list {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+:root[data-ui='v2'] .broadcast-list li {
+  padding: 12px 0;
+  border-block-end: 1px solid var(--color-border-default);
+}
+
+:root[data-ui='v2'] .broadcast-list li:last-child {
+  border-block-end: 0;
+}
+
+:root[data-ui='v2'] .broadcast-list p {
+  margin: 4px 0;
+}
+
+:root[data-ui='v2'] .broadcast-list__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}

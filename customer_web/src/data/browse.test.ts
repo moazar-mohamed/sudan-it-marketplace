@@ -6,6 +6,7 @@ import {
   filterListings,
   filterProducts,
   NO_FILTERS,
+  relatedProducts,
   servesCity,
   sortProducts,
   startsFrom,
@@ -167,5 +168,46 @@ describe('service listings', () => {
     );
     expect(listings[0].offers.map((o) => o.id)).toEqual(['2', '1']);
     expect(startsFrom(listings[0])).toBe(30);
+  });
+});
+
+describe('related products', () => {
+  const tree = new CategoryTree([
+    category('print'),
+    category('laser', 'print'),
+    category('ink', 'print'),
+    category('net'),
+  ]);
+  const self = product('self', { categoryId: 'laser', brand: 'HP' });
+  const at = (days: number) => new Date(2026, 0, days);
+
+  it('same category first, then the family, then the same brand; never itself', () => {
+    const list = [
+      self,
+      product('brandOnly', { categoryId: 'net', brand: 'hp ' }),
+      product('family', { categoryId: 'ink' }),
+      product('same', { categoryId: 'laser' }),
+      product('familyBrand', { categoryId: 'ink', brand: 'HP' }),
+      product('unrelated', { categoryId: 'net', brand: 'Cisco' }),
+      product('parent', { categoryId: 'print' }),
+    ];
+    expect(relatedProducts(self, list, tree).map((p) => p.id)).toEqual(['same', 'familyBrand', 'family', 'parent', 'brandOnly']);
+  });
+
+  it('within a step: the city first, then in stock, then the newest', () => {
+    const list = [
+      product('old', { categoryId: 'laser', createdAt: at(1) }),
+      product('new', { categoryId: 'laser', createdAt: at(5) }),
+      product('soldOut', { categoryId: 'laser', stockCount: 0, inStock: false, createdAt: at(9) }),
+      product('far', { categoryId: 'laser', companyId: 'c2', createdAt: at(9) }),
+    ];
+    const serves = (p: Product) => p.companyId === 'c1';
+    expect(relatedProducts(self, list, tree, serves).map((p) => p.id)).toEqual(['new', 'old', 'soldOut', 'far']);
+  });
+
+  it('keeps to the limit, and finds nothing for a product with no category or brand', () => {
+    const many = Array.from({ length: 12 }, (_, i) => product(`p${i}`, { categoryId: 'laser' }));
+    expect(relatedProducts(self, many, tree)).toHaveLength(8);
+    expect(relatedProducts(product('bare'), many, tree)).toEqual([]);
   });
 });

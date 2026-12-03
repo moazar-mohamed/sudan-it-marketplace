@@ -10,6 +10,7 @@ import '../../../chats/presentation/chat_providers.dart';
 import '../../../chats/presentation/chat_screen.dart';
 import '../../../cities/domain/sudan_city.dart';
 import '../../../orders/domain/entities/order_entity.dart';
+import '../../../orders/presentation/widgets/order_cancel_request.dart';
 import '../../../location/presentation/location_strings.dart';
 import '../../../orders/presentation/order_chat_actions.dart';
 import '../../../orders/presentation/orders_providers.dart';
@@ -64,6 +65,8 @@ class CompanyOrderDetailsScreen extends ConsumerWidget {
               children: [
                 _OrderSummaryCard(order: order),
                 const SizedBox(height: 12),
+                // The customer asked to cancel: accept or decline.
+                CompanyCancelRequestCard(order: order),
                 OrderStatusActions(order: order),
                 const SizedBox(height: 12),
                 // The customer's rating, once given, with the company's reply.
@@ -133,7 +136,8 @@ class CompanyOrderDetailsScreen extends ConsumerWidget {
                           Localizations.localeOf(context).languageCode,
                         ),
                       ),
-                    if (order.deliveryMethod == DeliveryMethod.delivery)
+                    if (order.deliveryMethod == DeliveryMethod.delivery &&
+                        order.deliveryFee > 0)
                       AdminInfoRow(
                         label: context.l10n.orderDeliveryFee,
                         value: CompanyAdminFormat.price(order.deliveryFee),
