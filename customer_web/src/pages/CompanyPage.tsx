@@ -10,6 +10,7 @@ import { localCityText } from '../data/cities';
 import { useCatalog } from '../data/DataProvider';
 import { ratingKey } from '../data/format';
 import { mapsPointUrl } from '../data/maps';
+import { WhatsAppButton } from '../components/WhatsAppButton';
 import { t } from '../i18n';
 
 export function CompanyPage() {
@@ -54,6 +55,7 @@ export function CompanyPage() {
             {phone && (
               <a href={`tel:${phone}`} dir="ltr">{phone}</a>
             )}
+            <WhatsAppButton phone={phone} message={t('مرحباً، أتواصل معكم من موقع sictm.net')} />
             {hasMap && (
               <a
                 className="more"

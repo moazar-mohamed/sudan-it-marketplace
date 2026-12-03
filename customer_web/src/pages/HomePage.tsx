@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import type { FormEvent } from 'react';
+import type { CSSProperties, FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { EmptyState, ErrorState, Skeleton } from '../components/Bits';
 import { CategoryGlyph } from '../components/CategoryGlyph';
@@ -13,7 +13,7 @@ import { featuredServices } from '../data/featuredServices';
 import { heroOffers } from '../data/heroOffers';
 import { FirstVisitGuide } from '../components/FirstVisitGuide';
 import { HeroOffers } from '../components/HeroOffers';
-import { categoryName, hasActiveOffer, itemsCount } from '../data/format';
+import { categoryColors, categoryName, hasActiveOffer, itemsCount } from '../data/format';
 import { siteStats } from '../data/homeStats';
 import type { StatKey } from '../data/homeStats';
 import { workingQuickWords } from '../data/quickWords';
@@ -67,6 +67,7 @@ export function HomePage() {
 
   // Every active category is shown, an empty one too.
   const roots = tree.activeChildrenOf(null);
+  const rootColors = categoryColors(roots);
   // While the catalogue loads, the parts that fill in later keep their final size
   // (as many category cards as last time), so nothing below them jumps.
   const placeholderCount = loading ? lastRootCount() : 0;
@@ -165,8 +166,9 @@ export function HomePage() {
             <div className="cat-grid">
               {roots.map((c) => {
                 const count = counts ? countTotal(counts.get(c.id)) : 0;
+                const color = rootColors.get(c.id);
                 return (
-                  <Link key={c.id} to={`/category/${c.id}`} className="cat cat-card">
+                  <Link key={c.id} to={`/category/${c.id}`} className="cat cat-card" style={color ? ({ '--cat': color } as CSSProperties) : undefined}>
                     <span className="cat-ico"><CategoryGlyph category={c} size={30} /></span>
                     <span>{categoryName(c)}</span>
                     {count > 0 && <span className="pmeta">{itemsCount(count)}</span>}

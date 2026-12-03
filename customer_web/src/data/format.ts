@@ -133,7 +133,8 @@ const COLORS: Record<string, string> = {
   blue: '#1E6FD9', green: '#16A34A', purple: '#9333EA', red: '#E11D48', indigo: '#4F46E5',
   amber: '#F59E0B', teal: '#0D9488', sky: '#0284C7', orange: '#F97316', pink: '#DB2777',
 };
-const AUTO = Object.values(COLORS);
+/** The admin's ten, then a few more so a dozen categories never have to share one. */
+const AUTO = [...Object.values(COLORS), '#0891B2', '#65A30D', '#C026D3', '#B45309', '#475569'];
 
 function hash(id: string): number {
   let h = 0;
@@ -157,4 +158,28 @@ export function warrantyLabel(months: number | undefined): string {
     return years === 1 ? t('ضمان سنة') : years === 2 ? t('ضمان سنتين') : t('ضمان {0} سنوات', years);
   }
   return months === 1 ? t('ضمان شهر') : months === 2 ? t('ضمان شهرين') : months <= 10 ? t('ضمان {0} أشهر', months) : t('ضمان {0} شهرًا', months);
+}
+
+/**
+ * One colour for each category in a row, no two alike while the palette lasts:
+ * Platform Admin's colour when it chose one nobody before has, else the next
+ * colour no one has yet, in order. Used where the categories sit side by side.
+ */
+export function categoryColors(list: readonly Category[]): Map<string, string> {
+  const taken = new Set<string>();
+  const out = new Map<string, string>();
+  const pending: Category[] = [];
+  for (const c of list) {
+    const picked = COLORS[c.color.trim().toLowerCase()];
+    if (picked && !taken.has(picked)) {
+      taken.add(picked);
+      out.set(c.id, picked);
+    } else pending.push(c);
+  }
+  for (const c of pending) {
+    const free = AUTO.find((x) => !taken.has(x)) ?? categoryColor(c);
+    taken.add(free);
+    out.set(c.id, free);
+  }
+  return out;
 }
