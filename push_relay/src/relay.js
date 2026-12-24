@@ -71,6 +71,12 @@ export function webpushOf(tag) {
   };
 }
 
+/**
+ * The web API key is limited to the project's own sites, and a server sends no
+ * page address of its own, so the relay names the main site.
+ */
+const KEY_REFERER = 'https://sictm.net/';
+
 const CORS = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
@@ -106,9 +112,11 @@ export function createRelay(env, { fetch = globalThis.fetch, now = Date.now, log
       : 'https://identitytoolkit.googleapis.com';
     const response = await fetch(`${root}/v1/accounts:lookup?key=${env.FIREBASE_API_KEY}`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', Referer: KEY_REFERER },
       body: JSON.stringify({ idToken }),
     });
+    // 403 is the key itself being refused, not a bad sign-in: every push stops.
+    if (response.status === 403) log('auth lookup refused the API key (403)');
     if (!response.ok) return null;
     const user = (await response.json()).users?.[0];
     return user && !user.disabled ? user.localId : null;

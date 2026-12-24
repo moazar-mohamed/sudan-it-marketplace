@@ -173,7 +173,7 @@ flutter pub get
 flutter run
 ```
 
-The Firebase configuration (`lib/firebase_options.dart` and `android/app/google-services.json`) is committed and points to the `sudan-it-marketplace` project.
+The Dart Firebase configuration (`lib/firebase_options.dart`) is committed and points to the `sudan-it-marketplace` project. `android/app/google-services.json` is not in the repository: before an Android build, download it from the Firebase console (Project settings, Android app `net.sictm.app`) into `android/app/`.
 
 Push notifications are off unless the app is given the relay's address:
 

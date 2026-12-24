@@ -14,7 +14,7 @@ class MapConfig {
       'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
 
   /// Identifies this app to the tile server (required by the OSM tile policy).
-  static const userAgentPackageName = 'com.example.sudan_it_marketplace';
+  static const userAgentPackageName = 'net.sictm.app';
 
   static const attribution = '© OpenStreetMap contributors';
 

@@ -4,7 +4,7 @@
       "android": {
         "default": {
           "projectId": "sudan-it-marketplace",
-          "appId": "1:442723121540:android:252596fce3cff33aaa05d1",
+          "appId": "1:442723121540:android:06a29027020ea22aaa05d1",
           "fileOutput": "android/app/google-services.json"
         }
       },
@@ -12,7 +12,7 @@
         "lib/firebase_options.dart": {
           "projectId": "sudan-it-marketplace",
           "configurations": {
-            "android": "1:442723121540:android:252596fce3cff33aaa05d1"
+            "android": "1:442723121540:android:06a29027020ea22aaa05d1"
           }
         }
       }

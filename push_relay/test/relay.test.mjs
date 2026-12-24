@@ -69,6 +69,10 @@ function fakeGoogle() {
       return json(200, { access_token: 'access-1', expires_in: 3600 });
     }
     if (url.host === 'identitytoolkit.googleapis.com') {
+      // As the real key does: only the project's own sites may use it.
+      if (new Headers(init.headers).get('referer') !== 'https://sictm.net/') {
+        return json(403, { error: { message: 'API_KEY_HTTP_REFERRER_BLOCKED' } });
+      }
       const uid = idTokens.get(body.idToken);
       return uid ? json(200, { users: [{ localId: uid }] }) : json(400, { error: { message: 'INVALID_ID_TOKEN' } });
     }

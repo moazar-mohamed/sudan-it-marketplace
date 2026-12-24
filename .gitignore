@@ -65,3 +65,6 @@ customer_web/public/sitemap.xml
 
 # TypeScript incremental build info
 *.tsbuildinfo
+
+# Holds Firebase API keys: download it from the Firebase console, never commit it.
+android/app/google-services.json

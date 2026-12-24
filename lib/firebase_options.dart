@@ -52,7 +52,7 @@ class DefaultFirebaseOptions {
 
   static const FirebaseOptions android = FirebaseOptions(
     apiKey: 'AIzaSyABPe74RmgFdwR526Rnk8f8Us550ogDD0Q',
-    appId: '1:442723121540:android:252596fce3cff33aaa05d1',
+    appId: '1:442723121540:android:06a29027020ea22aaa05d1',
     messagingSenderId: '442723121540',
     projectId: 'sudan-it-marketplace',
     storageBucket: 'sudan-it-marketplace.firebasestorage.app',
